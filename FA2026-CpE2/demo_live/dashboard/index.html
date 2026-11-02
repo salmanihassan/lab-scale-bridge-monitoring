@@ -1,0 +1,1388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bridge Digital Twin</title>
+<style>
+
+  :root{
+    color-scheme: light;
+    --bg:#f5f5f0;
+    --surface:#ffffff;
+    --surface-2:#ebece4;
+    --border:#d7d8cd;
+    --ink:#141d24;
+    --ink-muted:#57636b;
+    --ink-faint:#8b959b;
+    --accent:#1f4e79;
+    --accent-soft:#e4ecf3;
+    --twin:#3e6fa8;
+    --observed:#c1652e;
+    --good:#2e7d46;
+    --good-bg:#dcefe1;
+    --warning:#a8701c;
+    --warning-bg:#f5e6c9;
+    --critical:#b23324;
+    --critical-bg:#f7dbd6;
+    --shadow: 0 1px 2px rgba(20,29,36,.06), 0 6px 20px rgba(20,29,36,.06);
+    --font-display:'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+    --font-body:'IBM Plex Sans', 'Segoe UI', system-ui, sans-serif;
+    --font-mono:'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      color-scheme: dark;
+      --bg:#0f1620;
+      --surface:#161f29;
+      --surface-2:#1d2731;
+      --border:#2b3641;
+      --ink:#e7eaec;
+      --ink-muted:#9aa7b1;
+      --ink-faint:#6b7883;
+      --accent:#7fb0e0;
+      --accent-soft:#1c2c3b;
+      --twin:#5c93d6;
+      --observed:#d2793c;
+      --good:#4fac6d;
+      --good-bg:#173224;
+      --warning:#d9a13b;
+      --warning-bg:#3a2e14;
+      --critical:#e2564a;
+      --critical-bg:#3a1917;
+      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="dark"]{
+    color-scheme: dark;
+    --bg:#0f1620;
+    --surface:#161f29;
+    --surface-2:#1d2731;
+    --border:#2b3641;
+    --ink:#e7eaec;
+    --ink-muted:#9aa7b1;
+    --ink-faint:#6b7883;
+    --accent:#7fb0e0;
+    --accent-soft:#1c2c3b;
+    --twin:#5c93d6;
+    --observed:#d2793c;
+    --good:#4fac6d;
+    --good-bg:#173224;
+    --warning:#d9a13b;
+    --warning-bg:#3a2e14;
+    --critical:#e2564a;
+    --critical-bg:#3a1917;
+    --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
+  }
+
+  *{box-sizing:border-box;}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:var(--font-body);
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3{font-family:var(--font-display); text-wrap:balance; margin:0;}
+  .mono{font-family:var(--font-mono); font-variant-numeric:tabular-nums;}
+  button{font-family:inherit;}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+  .app{display:flex; flex-direction:column; min-height:100%;}
+
+  /* ---- top status bar ---- */
+  .statusbar{
+    position:sticky; top:env(safe-area-inset-top,0px); z-index:20;
+    background:var(--ink); color:#eef1f3;
+    border-bottom:1px solid rgba(255,255,255,.08);
+    padding:.55rem 1rem;
+    display:flex; flex-wrap:wrap; align-items:center; gap:.35rem 1.1rem;
+    font-family:var(--font-mono); font-size:.72rem; letter-spacing:.03em;
+  }
+  .statusbar .brand{
+    font-family:var(--font-display); font-weight:700; font-size:.85rem;
+    letter-spacing:.01em; color:#fff; margin-right:.4rem; white-space:nowrap;
+  }
+  .status-item{display:flex; align-items:center; gap:.4rem; white-space:nowrap;}
+  .status-item .label{color:#aeb8be; text-transform:uppercase;}
+  .status-item .value{font-weight:600;}
+  .dot{width:.5rem; height:.5rem; border-radius:50%; flex:none;}
+  .dot.good{background:var(--good); box-shadow:0 0 0 3px color-mix(in srgb, var(--good) 30%, transparent);}
+  .dot.warning{background:var(--warning); box-shadow:0 0 0 3px color-mix(in srgb, var(--warning) 30%, transparent);}
+  .dot.critical{background:var(--critical); box-shadow:0 0 0 3px color-mix(in srgb, var(--critical) 30%, transparent);}
+  .dot.info{background:var(--twin); box-shadow:0 0 0 3px color-mix(in srgb, var(--twin) 30%, transparent);}
+  @media (prefers-reduced-motion: no-preference){
+    .dot.pulse{animation: pulse 2.2s ease-in-out infinite;}
+  }
+  @keyframes pulse{ 0%,100%{opacity:1;} 50%{opacity:.45;} }
+
+  /* ---- content ---- */
+  .content{
+    flex:1; width:100%; max-width:1180px; margin-inline:auto;
+    padding: 1.1rem 1rem calc(1.1rem + 64px);
+    display:flex; flex-direction:column; gap:1rem;
+  }
+  .pagehead{padding-block:.2rem .1rem;}
+  .pagehead h1{font-size:1.3rem; font-weight:700;}
+  .pagehead .subtitle{margin:.3rem 0 0; color:var(--ink-muted); font-size:.85rem; max-width:62ch;}
+
+  .panel{
+    background:var(--surface); border:1px solid var(--border); border-radius:14px;
+    box-shadow:var(--shadow); padding:1rem 1.1rem 1.1rem;
+  }
+  .panel-head{display:flex; align-items:baseline; justify-content:space-between; gap:.6rem; margin-bottom:.7rem; flex-wrap:wrap;}
+  .panel-head h2{font-size:.98rem; font-weight:700;}
+  .panel-head .hint{font-size:.72rem; color:var(--ink-faint);}
+
+  .grid-top{display:grid; grid-template-columns: 1.15fr 1fr; gap:1rem; align-items:stretch;}
+  @media (max-width: 780px){ .grid-top{grid-template-columns:1fr;} }
+
+  /* ---- bridge panel ---- */
+  .bridge-svg-wrap{width:100%; overflow:hidden;}
+  .bridge-svg-wrap svg{width:100%; height:auto; display:block;}
+  .pier-hatch{stroke:var(--ink-faint); stroke-width:1;}
+  .deck{stroke:var(--ink-muted); fill:none; stroke-width:2;}
+  .pier{fill:var(--surface-2); stroke:var(--ink-muted); stroke-width:1.5;}
+  .sensor-marker circle.ring{fill:none; stroke-width:2;}
+  .sensor-marker circle.core{fill:var(--surface);}
+  .sensor-marker.good .ring{stroke:var(--good);}
+  .sensor-marker.warning .ring{stroke:var(--warning);}
+  .sensor-marker.critical .ring{stroke:var(--critical);}
+  .sensor-marker text{font-family:var(--font-mono); fill:var(--ink);}
+  .sensor-marker .sub{fill:var(--ink-faint);}
+  .leader{stroke:var(--ink-faint); stroke-width:1; stroke-dasharray:2 2;}
+  .load-icon{fill:var(--twin); opacity:0;}
+  .load-icon.show{opacity:1;}
+
+  .pipeline{
+    margin-top:.85rem; display:flex; align-items:center; gap:0; flex-wrap:wrap;
+    font-size:.68rem; font-family:var(--font-mono); color:var(--ink-muted);
+  }
+  .pipe-node{
+    border:1px solid var(--border); background:var(--surface-2); border-radius:8px;
+    padding:.35rem .55rem; white-space:nowrap;
+  }
+  .pipe-arrow{position:relative; width:26px; height:2px; background:var(--border); margin:0 4px; flex:none;}
+  .pipe-arrow::after{content:"\203A"; position:absolute; right:-3px; top:-9px; color:var(--ink-faint);}
+  .pipe-dot{
+    position:absolute; top:-3px; width:6px; height:6px; border-radius:50%;
+    background:var(--twin); left:0;
+  }
+  @media (prefers-reduced-motion: no-preference){
+    .pipe-dot.flow{ animation: flow 1.6s linear infinite; }
+  }
+  @keyframes flow{ from{left:0;} to{left:20px;} }
+
+  .event-note{
+    margin-top:.6rem; font-size:.76rem; color:var(--accent); background:var(--accent-soft);
+    border-radius:8px; padding:.4rem .6rem; display:none; align-items:center; gap:.4rem;
+  }
+  .event-note.show{display:flex;}
+
+  /* ---- twin chart panel ---- */
+  .tabs{display:flex; gap:.35rem; margin-bottom:.7rem;}
+  .tab{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--ink-muted);
+    border-radius:8px; padding:.32rem .6rem; font-size:.76rem; cursor:pointer; font-weight:500;
+  }
+  .tab[aria-selected="true"]{background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600;}
+  .legend{display:flex; gap:1rem; flex-wrap:wrap; margin-bottom:.5rem; font-size:.75rem; color:var(--ink-muted);}
+  .legend-item{display:flex; align-items:center; gap:.4rem;}
+  .swatch{width:.65rem; height:.65rem; border-radius:2px; flex:none;}
+  .swatch.twin{background:var(--twin);}
+  .swatch.observed{background:var(--observed);}
+  .legend-item .val{font-family:var(--font-mono); color:var(--ink); font-weight:600;}
+  .chart-wrap{position:relative;}
+  .chart-wrap svg{width:100%; height:auto; display:block; overflow:visible;}
+  .grid-line{stroke:var(--border); stroke-width:1;}
+  .axis-label{fill:var(--ink-faint); font-family:var(--font-mono); font-size:8.5px;}
+  .band{fill:var(--twin); opacity:.13;}
+  .line-twin{fill:none; stroke:var(--twin); stroke-width:2;}
+  .line-observed{fill:none; stroke:var(--observed); stroke-width:2;}
+  .dot-twin{fill:var(--twin);}
+  .dot-observed{fill:var(--observed);}
+  .crosshair-line{stroke:var(--ink-faint); stroke-width:1; stroke-dasharray:3 3; opacity:0;}
+  .hover-hit{fill:transparent; cursor:crosshair;}
+  .tooltip{
+    position:absolute; pointer-events:none; opacity:0; transition:opacity .1s;
+    background:var(--ink); color:#fff; border-radius:8px; padding:.4rem .55rem;
+    font-family:var(--font-mono); font-size:.68rem; line-height:1.5; box-shadow:var(--shadow);
+    white-space:nowrap; z-index:5;
+  }
+  :root[data-theme="dark"] .tooltip, @media (prefers-color-scheme:dark){.tooltip{}}
+
+  /* ---- alert panel ---- */
+  .alert-calm{display:flex; align-items:center; gap:.6rem; color:var(--ink-muted); font-size:.85rem;}
+  .alert-calm .dot{width:.6rem; height:.6rem;}
+  .alert-card{
+    border-radius:10px; padding:.8rem .9rem; display:grid; gap:.5rem;
+    grid-template-columns: repeat(auto-fit, minmax(190px,1fr));
+  }
+  .alert-card.warning{background:var(--warning-bg); border:1px solid color-mix(in srgb, var(--warning) 45%, transparent);}
+  .alert-card.critical{background:var(--critical-bg); border:1px solid color-mix(in srgb, var(--critical) 45%, transparent);}
+  .alert-card .field{display:flex; flex-direction:column; gap:.15rem; min-width:0;}
+  .alert-card .field .k{font-size:.65rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-muted);}
+  .alert-card .field .v{font-family:var(--font-mono); font-size:.85rem; font-weight:600; overflow-wrap:break-word; word-break:break-word;}
+  .alert-banner{
+    grid-column:1/-1; display:flex; align-items:center; gap:.5rem; margin-bottom:.1rem;
+    font-weight:700; font-size:.85rem;
+  }
+  .alert-banner.warning{color:var(--warning);}
+  .alert-banner.critical{color:var(--critical);}
+  .alert-foot{grid-column:1/-1; font-size:.76rem; color:var(--ink-muted); border-top:1px solid var(--border); padding-top:.5rem; margin-top:.2rem;}
+
+  /* ---- mqtt panel ---- */
+  .mqtt-summary{display:flex; gap:1rem; flex-wrap:wrap; font-size:.75rem; color:var(--ink-muted); margin-bottom:.6rem;}
+  .mqtt-summary b{color:var(--ink); font-family:var(--font-mono);}
+  .mqtt-table-wrap{overflow-x:auto; border:1px solid var(--border); border-radius:10px;}
+  table.mqtt{width:100%; border-collapse:collapse; font-size:.74rem; min-width:640px;}
+  table.mqtt th{
+    text-align:left; font-weight:600; color:var(--ink-muted); text-transform:uppercase;
+    letter-spacing:.03em; font-size:.63rem; padding:.5rem .6rem; background:var(--surface-2);
+    position:sticky; top:0;
+  }
+  table.mqtt td{padding:.42rem .6rem; border-top:1px solid var(--border); font-family:var(--font-mono); vertical-align:middle;}
+  table.mqtt tbody tr:nth-child(1){background:color-mix(in srgb, var(--accent) 6%, transparent);}
+  .status-chip{
+    display:inline-flex; align-items:center; gap:.3rem; padding:.12rem .5rem; border-radius:999px;
+    font-size:.66rem; font-weight:600; font-family:var(--font-body);
+  }
+  .status-chip.good{background:var(--good-bg); color:var(--good);}
+  .status-chip.warning{background:var(--warning-bg); color:var(--warning);}
+  .status-chip.critical{background:var(--critical-bg); color:var(--critical);}
+
+  /* ---- scenario control bar ---- */
+  .scenario-bar{
+    position:sticky; bottom:0; z-index:20;
+    padding:.7rem 1rem calc(.7rem + env(safe-area-inset-bottom,0px));
+    background:var(--surface); border-top:1px solid var(--border);
+    box-shadow:0 -6px 20px rgba(0,0,0,.06);
+    display:flex; gap:.5rem; justify-content:center; flex-wrap:wrap;
+  }
+  .scenario-bar .label{
+    display:flex; align-items:center; color:var(--ink-faint); font-size:.7rem;
+    text-transform:uppercase; letter-spacing:.05em; margin-right:.3rem;
+  }
+  .scen-btn{
+    border:1px solid var(--border); background:var(--surface-2); color:var(--ink);
+    border-radius:9px; padding:.5rem .85rem; font-size:.78rem; font-weight:600; cursor:pointer;
+  }
+  .scen-btn[aria-pressed="true"]{background:var(--accent); border-color:var(--accent); color:#fff;}
+  .scen-btn:hover{filter:brightness(1.03);}
+
+  @media (max-width:520px){
+    .statusbar{font-size:.66rem; gap:.3rem .7rem;}
+    .scen-btn{padding:.5rem .6rem; font-size:.72rem;}
+    .scenario-bar .label{width:100%; margin-right:0;}
+  }
+
+  /* ---- live version ---- */
+  .statusbar{background:#18232b;}
+  .content{max-width:none; padding:1.1rem 1.25rem 2rem;}   /* edge to edge, so the live view spans the whole window */
+  .mode-badge{font-family:var(--font-mono); font-size:.66rem; font-weight:700; letter-spacing:.06em; padding:.12rem .5rem; border-radius:999px; margin-left:auto;}
+  .mode-badge.live{background:var(--good-bg); color:var(--good);}
+  .mode-badge.preview{background:var(--warning-bg); color:var(--warning);}
+  .mode-badge.down{background:var(--critical-bg); color:var(--critical);}
+
+  /* chain: physical bridge -> dashboard */
+  .chain{display:flex; align-items:stretch; gap:0; margin-bottom:.9rem;}
+  .cnode{flex:1 1 0; min-width:0; border:1px solid var(--border); background:var(--surface-2); border-radius:12px; padding:.6rem .7rem; display:flex; flex-direction:column; gap:.35rem;}
+  .cnode.wide{flex:1.5 1 0;}
+  .cnode h3{font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-muted);}
+  .cnode .big{font-family:var(--font-mono); font-size:.8rem; font-weight:600; overflow-wrap:anywhere;}
+  .cnode .small{font-size:.68rem; color:var(--ink-faint); line-height:1.35;}
+  .cnode.bad{border-color:var(--critical); background:var(--critical-bg);}
+  .cnode.warn{border-color:var(--warning);}
+  .carrow{flex:none; width:46px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.2rem; color:var(--ink-faint); font-size:.58rem; font-family:var(--font-mono); text-transform:uppercase; letter-spacing:.03em; text-align:center;}
+  .carrow .line{position:relative; width:100%; height:2px; background:var(--border);}
+  .carrow .line::after{content:"\203A"; position:absolute; right:-3px; top:-10px; color:var(--ink-faint); font-size:.95rem;}
+  .carrow .line i{position:absolute; top:-3px; width:7px; height:7px; border-radius:50%; background:var(--twin); left:0;}
+  .carrow.bad .line i{background:var(--critical);}
+  @media (prefers-reduced-motion: no-preference){ .carrow .line i{animation:flow2 1.4s linear infinite;} }
+  @keyframes flow2{from{left:0;} to{left:calc(100% - 7px);}}
+  .srow{display:grid; grid-template-columns:auto 1fr auto; gap:.4rem; align-items:center; font-size:.74rem;}
+  .srow .nm{min-width:0;}
+  .srow .nm small{color:var(--ink-faint); font-size:.62rem; margin-left:.25rem;}
+  .srow .v{font-family:var(--font-mono); font-weight:600; font-size:.72rem;}
+  .board-svg{width:100%; height:auto; display:block;}
+  .led{opacity:.35;}
+  .led.on{opacity:1;}
+  @media (max-width:1100px){
+    .chain{flex-wrap:wrap; gap:.6rem;}
+    .cnode,.cnode.wide{flex:1 1 44%;}
+    .carrow{display:none;}
+  }
+  @media (max-width:560px){ .cnode,.cnode.wide{flex:1 1 100%;} }
+
+  /* big bridge drawing */
+  .rig-wrap{border:1px solid var(--border); border-radius:12px; background:var(--surface-2); padding:.4rem .4rem .1rem;}
+  .rig-wrap svg{width:100%; height:auto; display:block;}
+  .rig-caption{display:flex; justify-content:space-between; flex-wrap:wrap; gap:.4rem; font-size:.7rem; color:var(--ink-faint); padding:.3rem .5rem .4rem;}
+  .bench{fill:var(--surface); stroke:var(--ink-faint); stroke-width:1;}
+  .bench-hatch{stroke:var(--border); stroke-width:1;}
+  .truss{stroke:var(--ink-muted); stroke-width:2; fill:none; stroke-linecap:round;}
+  .truss.thin{stroke-width:1.3; opacity:.65;}
+  .gusset{fill:var(--surface); stroke:var(--ink-muted); stroke-width:1.5;}
+  .deckbody{fill:var(--surface); stroke:var(--ink-muted); stroke-width:2;}
+  .stringer{stroke:var(--ink-faint); stroke-width:1; opacity:.7;}
+  .lcblock{fill:#c9a227; stroke:#7a6212; stroke-width:1.2;}
+  .wire{stroke:var(--twin); stroke-width:1.6; fill:none; stroke-dasharray:5 4; opacity:.8;}
+  @media (prefers-reduced-motion: no-preference){ .wire{animation:dash 1.2s linear infinite;} }
+  @keyframes dash{to{stroke-dashoffset:-9;}}
+  .ghost{fill:none; stroke:var(--ink-faint); stroke-width:1; stroke-dasharray:3 3; opacity:.8;}
+  .ghost-lbl{font-family:var(--font-mono); font-size:9px; fill:var(--ink-faint); text-anchor:middle; paint-order:stroke; stroke:var(--surface-2); stroke-width:3px;}
+  .mass{fill:var(--twin); opacity:0; transition:opacity .3s;}
+  .mass.show{opacity:.95;}
+  .mass-grp{transition:transform .6s cubic-bezier(.3,1.4,.5,1);}
+  .mass-lbl{font-family:var(--font-mono); font-size:10px; font-weight:700; fill:#fff; text-anchor:middle;}
+  .rig-lbl{font-family:var(--font-mono); font-size:12px; font-weight:600; fill:var(--ink); text-anchor:middle;}
+  .rig-sub{font-family:var(--font-mono); font-size:11px; fill:var(--ink-muted); text-anchor:middle;}
+  .rig-note{font-family:var(--font-body); font-size:11px; fill:var(--ink-faint);}
+  .motor-body{fill:var(--surface); stroke:var(--ink-muted); stroke-width:1.6;}
+  .ecc{fill:var(--observed);}
+  .vib{fill:none; stroke:var(--observed); stroke-width:1.6; opacity:0;}
+  .motor-on .vib{opacity:.8;}
+  @media (prefers-reduced-motion: no-preference){
+    .motor-on .ecc-g{animation:spin .35s linear infinite; transform-box:fill-box; transform-origin:center;}
+    .motor-on .vib{animation:vibe .5s ease-in-out infinite alternate;}
+    .shake{animation:shake .12s linear infinite;}
+  }
+  @keyframes spin{to{transform:rotate(360deg);}}
+  @keyframes vibe{from{opacity:.2;} to{opacity:.9;}}
+  @keyframes shake{0%{transform:translateY(0);}50%{transform:translateY(-1px);}100%{transform:translateY(0);}}
+  .mcu-box{fill:#b3262d; stroke:#7d1a1f; stroke-width:1.5;}
+
+  .cond-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:.7rem; align-items:end;}
+  .cond-grid label{display:flex; flex-direction:column; gap:.25rem; font-size:.66rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-muted);}
+  .cond-grid select,.btn{font-family:var(--font-body); font-size:.82rem; padding:.45rem .55rem; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--ink);}
+  .btn{cursor:pointer; font-weight:600;}
+  .btn:hover{filter:brightness(1.04);}
+  .cond-note{margin-top:.6rem; font-size:.74rem; color:var(--ink-muted);}
+  .demo-row{display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;}
+  .demo-note{margin-top:.6rem; font-size:.74rem; color:var(--ink-muted);}
+  .alert-foot{grid-column:1/-1; font-size:.76rem; color:var(--ink-muted); border-top:1px solid var(--border); padding-top:.5rem; margin-top:.2rem;}
+  .chart-note{font-size:.72rem; color:var(--ink-faint); margin-top:.2rem;}
+  .tabs{flex-wrap:wrap;}
+  .head-actions{display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;}
+  .icon-btn{display:inline-flex; align-items:center; gap:.4rem; border:1px solid var(--border); background:var(--surface-2); color:var(--ink); border-radius:9px; padding:.38rem .65rem; font-size:.74rem; font-weight:600; cursor:pointer;}
+  .icon-btn:hover{background:var(--accent-soft);}
+  .icon-btn svg{width:1rem; height:1rem;}
+  .icon-btn.ghostbtn{font-weight:500; color:var(--ink-muted);}
+  .mqtt-foot{font-size:.7rem; color:var(--ink-faint); margin-top:.5rem;}
+  .rec-banner{display:none; background:#ffe3b8; color:#4a2c00; border:2px solid #d9730d; border-radius:10px; padding:.65rem .9rem; font-weight:600; font-size:.88rem; margin:0 0 .9rem;}
+  .rec-banner.on{display:block;}
+  .source-panel{display:none;}
+  .source-panel.on{display:block;}
+  .source-row{display:flex; gap:.5rem; flex-wrap:wrap; align-items:center;}
+  .source-row select{max-width:100%; font:inherit; font-size:.82rem; padding:.4rem .5rem; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--ink);}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="statusbar" id="statusbar" aria-live="polite">
+    <span class="brand">BRIDGE TWIN MONITOR</span>
+    <span class="status-item"><span class="dot info" id="dot-physical"></span><span class="label">Physical</span><span class="value" id="val-physical">-</span></span>
+    <span class="status-item"><span class="dot warning" id="dot-broker"></span><span class="label">MQTT Broker</span><span class="value" id="val-broker">Connecting</span></span>
+    <span class="status-item"><span class="dot info" id="dot-twin"></span><span class="label">Digital Twin</span><span class="value" id="val-twin">Waiting for data</span></span>
+    <span class="status-item"><span class="dot good" id="dot-security"></span><span class="label">Cybersecurity</span><span class="value" id="val-security">Monitoring</span></span>
+    <span class="status-item"><span class="label">Last packet</span><span class="value" id="val-age">-</span></span>
+    <span class="mode-badge preview" id="mode-badge">CONNECTING</span>
+  </header>
+
+  <main class="content">
+    <div class="pagehead">
+      <h1>Bridge Digital Twin &amp; Cybersecurity Monitor</h1>
+      <p class="subtitle" id="subtitle">Connecting to the live server...</p>
+    </div>
+    <div class="rec-banner" id="rec-banner" role="status"></div>
+
+    <!-- 1. LIVE SYSTEM VIEW: chain + bridge -->
+    <section class="panel live-panel">
+      <div class="panel-head">
+        <h2>Live System View: physical bridge to dashboard</h2>
+        <span class="hint">Room A: bridge rig &nbsp;&rarr;&nbsp; Room B: this dashboard</span>
+      </div>
+
+      <div class="chain" id="chain">
+        <div class="cnode wide">
+          <h3>1 &middot; Sensors</h3>
+          <div class="srow" id="srow-strain_left"><span class="dot info"></span><span class="nm">S1 Load cell L<small>HX711</small></span><span class="v" id="cv-strain_left">-</span></div>
+          <div class="srow" id="srow-accel"><span class="dot info"></span><span class="nm">S2 Accelerometer<small>ADXL345</small></span><span class="v" id="cv-accel">-</span></div>
+          <div class="srow" id="srow-strain_right"><span class="dot info"></span><span class="nm">S3 Load cell R<small>HX711</small></span><span class="v" id="cv-strain_right">-</span></div>
+          <div class="srow" id="srow-temp"><span class="dot info"></span><span class="nm">S4 Temperature<small>3 sensors</small></span><span class="v" id="cv-temp">-</span></div>
+          <div class="srow" id="srow-hum"><span class="dot info"></span><span class="nm">S4 Humidity</span><span class="v" id="cv-hum">-</span></div>
+          <div class="small">Also on the rig: the vibration motor (PWM) that shakes the beam: <b id="cv-motor">off</b><br>Load-cell zero: <b id="cv-zero">not set</b></div>
+        </div>
+        <div class="carrow"><div class="line"><i></i></div>wires</div>
+        <div class="cnode wide">
+          <h3>2 &middot; Microcontroller</h3>
+          <svg class="board-svg" viewBox="0 0 240 130" role="img" aria-label="TI CC3220SF LaunchPad board (illustration)">
+            <rect x="4" y="6" width="232" height="118" rx="7" fill="#b3262d" stroke="#7d1a1f" stroke-width="2"></rect>
+            <rect x="22" y="9" width="196" height="11" rx="2" fill="#1b1b1b"></rect>
+            <rect x="22" y="110" width="196" height="11" rx="2" fill="#1b1b1b"></rect>
+            <g id="board-pins" fill="#d8b64a"></g>
+            <rect x="-2" y="48" width="18" height="30" rx="2" fill="#cfd3d8" stroke="#8b9096"></rect>
+            <text x="9" y="66" font-size="6" fill="#444" text-anchor="middle" font-family="IBM Plex Mono,monospace">USB</text>
+            <rect x="58" y="32" width="100" height="62" rx="3" fill="#dde0e4" stroke="#9aa0a6" stroke-width="1.5"></rect>
+            <rect x="64" y="38" width="88" height="50" rx="2" fill="#eef0f2" stroke="#b9bec3"></rect>
+            <text x="108" y="60" font-size="12" font-weight="700" fill="#1d2329" text-anchor="middle" font-family="IBM Plex Mono,monospace">CC3220SF</text>
+            <text x="108" y="72" font-size="6.5" fill="#444" text-anchor="middle" font-family="IBM Plex Sans,sans-serif">SimpleLink Wi-Fi MCU</text>
+            <circle cx="70" cy="44" r="1.8" fill="#555"></circle>
+            <path d="M172 92 V40 H182 V86 H192 V40 H202 V86 H212 V40 H224" fill="none" stroke="#e6c35a" stroke-width="2.4" stroke-linejoin="round"></path>
+            <text x="198" y="104" font-size="6" fill="#fff" text-anchor="middle" font-family="IBM Plex Mono,monospace">WiFi antenna</text>
+            <circle cx="32" cy="38" r="5" fill="#2a2a2a" stroke="#999"></circle>
+            <circle cx="32" cy="90" r="5" fill="#2a2a2a" stroke="#999"></circle>
+            <circle class="led" id="led1" cx="30" cy="62" r="3.2" fill="#7CFF6B"></circle>
+            <circle class="led" id="led2" cx="40" cy="62" r="3.2" fill="#ffd54a"></circle>
+            <circle class="led" id="led3" cx="50" cy="62" r="3.2" fill="#ff7a6b"></circle>
+            <text x="108" y="104" font-size="7" fill="#fff" text-anchor="middle" font-family="IBM Plex Mono,monospace">CC3220SF-LAUNCHXL</text>
+          </svg>
+          <div class="small">Samples every sensor at 100 Hz, signs each 1-second batch (HMAC-SHA256) and sends it over WiFi, over a TLS-protected MQTT link. The rig runs an Arduino MKR1000 today; this CC3220SF is the target board. <b id="mcu-seq"></b> <span id="key-note"></span></div>
+        </div>
+        <div class="carrow" id="arrow-wifi"><div class="line"><i></i></div>WiFi</div>
+        <div class="cnode">
+          <h3>3 &middot; MQTT broker</h3>
+          <div class="big" id="chain-broker">-</div>
+          <div class="small">topic <span id="chain-topic">-</span><br>received <b id="chain-count">0</b></div>
+        </div>
+        <div class="carrow" id="arrow-relay"><div class="line"><i></i></div>MQTT</div>
+        <div class="cnode" id="node-relay">
+          <h3>4 &middot; Network path</h3>
+          <div class="big" id="chain-relay">Honest</div>
+          <div class="small" id="chain-relay-note">Forwards every message unchanged.</div>
+        </div>
+        <div class="carrow"><div class="line"><i></i></div>MQTT</div>
+        <div class="cnode" id="node-twin">
+          <h3>5 &middot; Twin + security</h3>
+          <div class="big" id="chain-twin">-</div>
+          <div class="small" id="chain-twin-note">AES, HMAC, freshness and twin checks.</div>
+        </div>
+        <div class="carrow"><div class="line"><i></i></div>live</div>
+        <div class="cnode">
+          <h3>6 &middot; Dashboard</h3>
+          <div class="big" id="chain-dash">-</div>
+          <div class="small" id="chain-dash-note">You are here.</div>
+        </div>
+      </div>
+
+      <div class="rig-wrap">
+        <svg id="rig-svg" viewBox="0 0 1100 335" role="img" aria-label="Lab-scale aluminum beam on two load cells with accelerometer, temperature and humidity sensor, vibration motor and a movable test mass"></svg>
+        <div class="rig-caption"><span>Lab-scale aluminum bridge beam clamped on two load cells, with three temperature sensors under it (left end, middle, right end) and the accelerometer sitting on top of the vibration motor. The test mass can sit at left, center or right; the motor shakes the beam.</span><span>Ring colour = what the digital twin thinks of that sensor</span></div>
+      </div>
+    </section>
+
+    <!-- 2. GRAPH -->
+    <section class="panel twin-panel">
+      <div class="panel-head">
+        <h2>Digital Twin vs. Observed</h2>
+        <span class="hint">shaded band = twin's expected range (&#177;2 tolerances)</span>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Select sensor">
+        <button class="tab" role="tab" id="tab-strain_left" aria-selected="true" data-sensor="strain_left">S1 Load cell L</button>
+        <button class="tab" role="tab" id="tab-accel" aria-selected="false" data-sensor="accel">S2 Accelerometer</button>
+        <button class="tab" role="tab" id="tab-strain_right" aria-selected="false" data-sensor="strain_right">S3 Load cell R</button>
+        <button class="tab" role="tab" id="tab-temp" aria-selected="false" data-sensor="temp">S4 Temperature</button>
+        <button class="tab" role="tab" id="tab-hum" aria-selected="false" data-sensor="hum">S4 Humidity</button>
+      </div>
+      <div class="legend">
+        <span class="legend-item"><span class="swatch twin"></span>Twin expected <span class="val" id="legend-twin">-</span></span>
+        <span class="legend-item"><span class="swatch observed"></span>Observed <span class="val" id="legend-observed">-</span></span>
+        <span class="legend-item">z-score <span class="val" id="legend-z">-</span></span>
+      </div>
+      <div class="chart-wrap" id="chart-wrap">
+        <svg id="chart-svg" viewBox="0 0 1000 250" role="img" aria-label="Time series comparing the digital twin's expected value to the observed sensor value"></svg>
+        <div class="tooltip" id="tooltip"></div>
+      </div>
+      <div class="chart-note" id="chart-note"></div>
+    </section>
+
+    <!-- 2b. DATA SOURCE -->
+    <section class="panel source-panel" id="source-panel">
+      <div class="panel-head">
+        <h2>Data source</h2>
+        <span class="hint" id="source-hint"></span>
+      </div>
+      <div class="source-row" role="group" aria-label="Data source">
+        <button class="scen-btn src-btn" data-source="live" aria-pressed="true">Live board</button>
+        <button class="scen-btn src-btn" data-source="recorded" aria-pressed="false">Recorded ME-2 run</button>
+        <select id="sel-run" aria-label="Recorded run" disabled></select>
+      </div>
+      <p class="demo-note">Live shows packets from the rig. Recorded replays a real ME-2 run at real speed under its own device ID (REPLAY_NODE), and the dashboard says so at the top. Attacks and detectors work the same on both, so this is also the fallback if the live board is down.</p>
+    </section>
+
+    <!-- 3. DEMO SELECT (below the graph) -->
+    <section class="panel demo-panel">
+      <div class="panel-head">
+        <h2>Demo: attacker on the network</h2>
+        <span class="hint" id="relay-tag"></span>
+      </div>
+      <div class="demo-row" role="group" aria-label="Demo scenario">
+        <button class="scen-btn" data-scenario="pass" aria-pressed="true">Honest network</button>
+        <button class="scen-btn" data-scenario="offset" aria-pressed="false">Spoof load cell R</button>
+        <button class="scen-btn" data-scenario="freeze" aria-pressed="false">Freeze sensors</button>
+        <button class="scen-btn" data-scenario="replay" aria-pressed="false">Replay old data</button>
+        <button class="scen-btn" data-scenario="drop" aria-pressed="false">Drop packets</button>
+        <button class="scen-btn" data-scenario="tamper" aria-pressed="false">Tamper in transit</button>
+        <button class="scen-btn" data-scenario="scale" aria-pressed="false">Calibration error (R)</button>
+        <button class="scen-btn" data-scenario="freshreplay" aria-pressed="false">Replay, fresh header</button>
+        <button class="scen-btn" data-scenario="delay" aria-pressed="false">Delay packets</button>
+        <button class="scen-btn" data-scenario="burst" aria-pressed="false">Burst delay</button>
+        <button class="scen-btn" data-scenario="fault" aria-pressed="false">Load-cell lead off (fault)</button>
+      </div>
+      <p class="demo-note">The attacker sits between the broker and the monitor. It can change a value and re-sign it with the stolen key, so the signature still checks out. Only the digital twin notices that the physics is wrong.</p>
+    </section>
+
+    <!-- 4. CYBER-PHYSICAL PANEL -->
+    <section class="panel alert-panel">
+      <div class="panel-head">
+        <h2>Cyber-Physical Alert Panel</h2>
+        <span class="hint">Evidence, not a verdict</span>
+      </div>
+      <div id="alert-body"></div>
+    </section>
+
+    <!-- 4b. SCORECARD -->
+    <section class="panel score-panel">
+      <div class="panel-head">
+        <h2>Scorecard: attacks launched vs caught</h2>
+        <span class="hint" id="score-sum">No attacks launched yet.</span>
+      </div>
+      <div class="mqtt-table-wrap">
+        <table class="mqtt">
+          <thead><tr><th>Attack</th><th>Packets seen</th><th>First alert after</th><th>Caught by (layer: packets)</th><th>Result</th></tr></thead>
+          <tbody id="score-rows"></tbody>
+        </table>
+      </div>
+      <div class="mqtt-foot" id="score-foot">Built from the alert log: each button press is one attack. Alerts raised while the network is honest are counted separately as false alarms.</div>
+    </section>
+
+    <!-- 5. everything else, stacked -->
+    <section class="panel cond-panel">
+      <div class="panel-head">
+        <h2>Test condition</h2>
+        <span class="hint">Tells the twin what load the rig is under</span>
+      </div>
+      <div class="cond-grid">
+        <label>Load on the beam
+          <select id="sel-load">
+            <option value="0">None</option><option value="0.25">0.25 kg</option><option value="0.5">0.5 kg</option><option value="1">1.0 kg</option>
+          </select></label>
+        <label>Load position
+          <select id="sel-pos"><option value="PL">Left</option><option value="PC" selected>Center</option><option value="PR">Right</option></select></label>
+        <label>Vibration motor
+          <select id="sel-pwm"><option value="0">Off</option><option value="64">Low (64)</option><option value="128">Medium (128)</option><option value="192">High (192)</option></select></label>
+        <button class="btn" id="btn-tare" title="With the bridge empty, measure today's load-cell zero">Set zero (empty bridge)</button>
+        <button class="btn" id="btn-mass" title="With a known mass on the bridge and its load and position selected, ask the twin what mass it sees">Check with known mass</button>
+        <button class="btn" id="btn-cal" title="Learn the normal temperature and humidity from the next packets">Learn temperature baseline</button>
+      </div>
+      <p class="cond-note" id="tare-msg"></p>
+      <p class="cond-note" id="mass-msg"></p>
+      <p class="cond-note">Start of the day: leave the bridge empty and press <b>Set zero</b> (about 30 s), so the twin knows today's load-cell zero. Then place the 0.5 kg mass on the bridge, set it here and press <b>Check with known mass</b>. The twin's expected values move with it, so a real load change is not mistaken for an attack.</p>
+    </section>
+
+    <section class="panel mqtt-panel">
+      <div class="panel-head">
+        <h2>Live MQTT Traffic</h2>
+        <div class="head-actions">
+          <span class="hint">Broker: <span id="mqtt-broker-hint">-</span> &middot; topic <span id="mqtt-topic-hint">-</span></span>
+          <button class="icon-btn" id="btn-csv" title="Download everything received so far as a CSV file for analysis" aria-label="Download data as CSV">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M12 15v6M9 18.5l3 2.5 3-2.5"></path></svg>
+            Export CSV <span id="csv-n" style="font-family:var(--font-mono);font-weight:500;color:var(--ink-faint)"></span>
+          </button>
+          <button class="icon-btn ghostbtn" id="btn-clear" title="Forget the rows collected in this page">Clear</button>
+        </div>
+      </div>
+      <div class="mqtt-summary">
+        <span>Received <b id="cnt-total">0</b></span><span>Normal <b id="cnt-normal">0</b></span>
+        <span>Suspicious <b id="cnt-suspicious">0</b></span><span>Rejected <b id="cnt-rejected">0</b></span>
+      </div>
+      <div class="mqtt-table-wrap">
+        <table class="mqtt">
+          <thead><tr><th>Time</th><th>Topic</th><th>Publisher</th><th>Payload</th><th>Integrity</th><th>Status</th></tr></thead>
+          <tbody id="mqtt-rows"></tbody>
+        </table>
+      </div>
+      <div class="mqtt-foot" id="mqtt-foot">The table shows the newest 300 rows. The CSV holds every packet this page has received (raw values, twin expectation, z-score and verdict for each sensor).</div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+"use strict";
+var TWIN = {
+ "source": "DigitalTwinV2 fit on ME-2 sessions 9/18 + 9/25 (see Week 3 report)",
+ "n_fit_runs": 110,
+ "levels": {
+  "left|PL": {
+   "0.0": 315076.5,
+   "0.25": 449398.0,
+   "0.5": 857929.0,
+   "1.0": 1398164.5
+  },
+  "left|PC": {
+   "0.0": 315076.5,
+   "0.25": 384062.0,
+   "0.5": 554413.25,
+   "1.0": 781689.5
+  },
+  "left|PR": {
+   "0.0": 315076.5,
+   "0.25": 324872.5,
+   "0.5": 322176.75,
+   "1.0": 326157.25
+  },
+  "right|PL": {
+   "0.0": 556391.5,
+   "0.25": 569621.0,
+   "0.5": 573021.0,
+   "1.0": 591837.375
+  },
+  "right|PC": {
+   "0.0": 556391.5,
+   "0.25": 695822.0,
+   "0.5": 1038652.75,
+   "1.0": 1500045.25
+  },
+  "right|PR": {
+   "0.0": 556391.5,
+   "0.25": 792111.5,
+   "0.5": 1480823.0,
+   "1.0": 2373419.75
+  }
+ },
+ "tolerance": {
+  "left": 14316.386466505204,
+  "right": 35238.44120727746,
+  "accel": 0.002020537216824574
+ },
+ "accel_means": {
+  "P00|64": 0.005437648928406934,
+  "P00|128": 0.007746331308058574,
+  "P00|192": 0.0145280055886925,
+  "PC|0": 0.0026889344694405112,
+  "PC|64": 0.0025937929295927497,
+  "PC|128": 0.002813948328186417,
+  "PC|192": 0.0033768066495895002,
+  "PL|0": 0.007064163383494978,
+  "PL|64": 0.00556812746196785,
+  "PL|128": 0.005353857549706925,
+  "PL|192": 0.005997560243753813,
+  "PR|0": 0.0045021362317431,
+  "PR|64": 0.004548072682025116,
+  "PR|128": 0.0036822871799678833,
+  "PR|192": 0.006759212474680517
+ },
+ "zero_nominal": {
+  "left": 315076.5,
+  "right": 556391.5
+ },
+ "zero_day_estimates": {
+  "0918": {
+   "left": 318818.0,
+   "right": 564498.0
+  },
+  "0925": {
+   "left": 325376.5,
+   "right": 572406.0
+  }
+ },
+ "tolerance_tared": {
+  "left": 14942.815758472922,
+  "right": 28757.35835779688,
+  "accel": 0.002020537216824574
+ },
+ "temp_ref_right": 22.8025750928112,
+ "temp_coef_right": 6051.549953458194
+};
+
+// ---------------------------------------------------------------- metadata
+var CH = ['strain_left','accel','strain_right','temp','hum'];
+var META = {
+  strain_left:  {id:'S1', name:'Load cell L',   unit:'counts', dec:0},
+  accel:        {id:'S2', name:'Accelerometer', unit:'g',      dec:4},
+  strain_right: {id:'S3', name:'Load cell R',   unit:'counts', dec:0},
+  temp:         {id:'S4', name:'Temperature',   unit:'°C', dec:2},
+  hum:          {id:'S4', name:'Humidity',      unit:'%RH',    dec:1}
+};
+var N_POINTS = 60, MAX_ROWS = 300, MAX_ALL = 200000;
+var SCEN_PAYLOAD = {
+  pass:{mode:'pass'}, offset:{mode:'offset', channel:'strain_right', delta:150000}, freeze:{mode:'freeze'},
+  replay:{mode:'replay'}, drop:{mode:'drop', prob:0.4}, tamper:{mode:'tamper', prob:0.5},
+  scale:{mode:'scale', channel:'strain_right', factor:1.3}, freshreplay:{mode:'freshreplay'},
+  delay:{mode:'delay', seconds:2}, burst:{mode:'burst', seconds:3}, fault:{mode:'fault', channel:'strain_right'}
+};
+var SCEN_LABEL = {offset:'Spoof load cell R', freeze:'Freeze sensors', replay:'Replay old data', drop:'Drop packets', tamper:'Tamper in transit',
+  scale:'Calibration error (R)', freshreplay:'Replay, fresh header', delay:'Delay packets', burst:'Burst delay', fault:'Load-cell lead off (fault)'};
+var RELAY_TEXT = {
+  pass:['Honest','Forwards every message unchanged.'],
+  offset:['ATTACK: spoofing','Adds +150,000 counts to load cell R and re-signs the packet.'],
+  freeze:['ATTACK: freezing','Repeats the same sensor values in new signed packets.'],
+  replay:['ATTACK: replaying','Re-sends old, genuinely signed packets.'],
+  drop:['ATTACK: dropping','Silently discards about 40% of packets.'],
+  tamper:['ATTACK: tampering','Flips one character of about half the packets without re-signing them.'],
+  scale:['ATTACK: calibration error','Multiplies load cell R by 1.3 and re-signs. Easiest to see with a mass on the bridge.'],
+  freshreplay:['ATTACK: replaying (fresh header)','Old sensor values wrapped in a new sequence number and timestamp, re-signed.'],
+  delay:['ATTACK: delaying','Holds every packet back 2 s before forwarding it.'],
+  burst:['ATTACK: burst delay','Holds packets for 3 s, then releases the whole batch at once.'],
+  fault:['FAULT (not an attack): lead off','Load cell R reads 0, as if its lead came loose. Signed normally.']
+};
+var POSX = {PL:300, PC:500, PR:700};
+
+var S = {
+  mode:'connecting', hist:{}, active:'strain_left', counts:{total:0,normal:0,suspicious:0,rejected:0},
+  source:'live', replay:{runs:[], playing:false, run:null, label:null}, score:{eps:[], cur:null, grace:0, honestPackets:0, honestAlerts:0}, alert:null, cleanStreak:0, cond:{load_kg:0, position:'PC', pwm:0}, brokerUp:null, age:null, relay:'pass',
+  tare:{state:'nominal', msg:'Using the twin\'s average empty-bridge level. Not yet zeroed for today.'}, calibrating:false, brokerName:'-', topic:'-', last:null, wsEverOpen:false, all:[]
+};
+CH.forEach(function(c){ S.hist[c] = []; });
+
+function fmtNum(v, dec){
+  if(v === null || v === undefined || isNaN(v)) return '-';
+  return Number(v).toLocaleString('en-US', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+}
+function fmt(ch, v){ var m = META[ch]; return fmtNum(v, m.dec) + ' ' + m.unit; }
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+function worst(list){ return list.indexOf('suspicious') >= 0 ? 'critical' : (list.indexOf('calibrating') >= 0 ? 'warning' : 'good'); }
+
+// ---------------------------------------------------------------- the bridge drawing
+function buildRig(){
+  var s = '', i, x;
+  // wooden table (the photo shows an orange wooden bench)
+  s += '<defs><linearGradient id="alu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#dfe3e6"/><stop offset=".5" stop-color="#b9c0c6"/><stop offset="1" stop-color="#8f989f"/></linearGradient>' +
+       '<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58235"/><stop offset="1" stop-color="#9c5f22"/></linearGradient></defs>';
+  s += '<rect x="0" y="290" width="1100" height="45" fill="url(#wood)" opacity=".85"></rect><line x1="0" y1="290" x2="1100" y2="290" stroke="#6e4216" stroke-width="2"></line>';
+  for(x = 0; x < 1100; x += 37){ s += '<path d="M' + x + ' 296 q 18 4 34 0" stroke="#7a4a1a" stroke-width="1" fill="none" opacity=".5"></path>'; }
+  s += '<text class="rig-note" x="14" y="326" style="fill:#2b1a08">Lab bench</text>';
+  // support blocks (beige) with load cells on top
+  [110, 810].forEach(function(bx0){
+    s += '<rect x="' + bx0 + '" y="214" width="80" height="76" rx="3" fill="#d9c9a3" stroke="#a6946a" stroke-width="1.5"></rect>';
+    for(i = 0; i < 6; i++){ s += '<circle cx="' + (bx0 + 12 + i*11) + '" cy="' + (232 + (i%3)*16) + '" r="1.6" fill="#a6946a"></circle>'; }
+  });
+  // wiring harness: colored jumper wires from the sensors to the breadboard
+  var cols = ['#d94a3a','#e98b2a','#2e9b57','#3a6fd0','#8a4fb0','#e0c23a'];
+  cols.forEach(function(c, k){
+    s += '<path d="M' + (140 + k*4) + ' 214 V' + (240 + k*3) + ' C 400 ' + (240 + k*3) + ' 700 ' + (252 + k*2) + ' 1002 ' + (236 + k*4) + '" stroke="' + c + '" stroke-width="2" fill="none" opacity=".9"></path>';
+  });
+  s += '<path class="wire" d="M150 206 V246 H1000"></path><path class="wire" d="M850 206 V246"></path>' +
+       '<path d="M426 240 V246" stroke="#e98b2a" stroke-width="2" fill="none"></path><path d="M434 240 V246" stroke="#2e9b57" stroke-width="2" fill="none"></path>' +
+       '<path d="M570 208 V246" stroke="#8a4fb0" stroke-width="2" fill="none"></path>' +
+       '<path d="M88 208 V246 H150" stroke="#3a6fd0" stroke-width="2" fill="none"></path><path d="M912 208 V246 H850" stroke="#3a6fd0" stroke-width="2" fill="none"></path>';
+  // HX711 amplifier boards (green) next to each load cell
+  [205, 757].forEach(function(gx){
+    s += '<rect x="' + gx + '" y="226" width="40" height="24" rx="2" fill="#1f7a45" stroke="#145a30"></rect><rect x="' + (gx+14) + '" y="232" width="12" height="9" fill="#222"></rect>' +
+         '<text x="' + (gx+20) + '" y="247" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="6" fill="#d8f2e0">HX711</text>';
+  });
+  // the aluminum bar (shakes with the motor)
+  s += '<g id="deck-grp">';
+  s += '<rect x="70" y="170" width="860" height="28" rx="2" fill="url(#alu)" stroke="#6d777e" stroke-width="1.5"></rect>';
+  s += '<line x1="72" y1="173" x2="928" y2="173" stroke="#fff" stroke-width="1" opacity=".7"></line>';
+  for(x = 100; x < 900; x += 90){ s += '<line x1="' + x + '" y1="176" x2="' + (x+40) + '" y2="176" stroke="#8a949b" stroke-width="1" opacity=".6"></line>'; }
+  // ghost load positions and the live mass
+  [['PL','LEFT'],['PC','CENTER'],['PR','RIGHT']].forEach(function(p){
+    s += '<rect class="ghost" x="' + (POSX[p[0]]-22) + '" y="136" width="44" height="34" rx="3"></rect><text class="ghost-lbl" x="' + POSX[p[0]] + '" y="128">' + p[1] + '</text>';
+  });
+  s += '<g class="mass-grp" id="mass-grp" style="transform:translate(500px,0)"><g class="mass" id="mass"><rect x="-22" y="136" width="44" height="34" rx="3"></rect>' +
+       '<rect x="-14" y="128" width="28" height="9" rx="2"></rect></g><text class="mass-lbl" id="mass-lbl" x="0" y="158"></text></g>';
+  // black tape band and the small blue ADXL345 board taped to the bar, as in the photo
+  s += '<polygon points="396,165 464,165 460,204 392,204" fill="#17191b" stroke="#000"></polygon>';
+  // vibration motor bolted to the bar, with the blue ADXL345 board on top of it (the board sits between the bar and the motor)
+  s += '<g id="motor" transform="translate(430 229)"><path class="vib" d="M-20 -8 Q-26 0 -20 8"></path><path class="vib" d="M-28 -12 Q-37 0 -28 12"></path>' +
+       '<path class="vib" d="M20 -8 Q26 0 20 8"></path><path class="vib" d="M28 -12 Q37 0 28 12"></path>' +
+       '<circle class="motor-body" r="12"></circle><g class="ecc-g"><circle class="ecc" cx="5" cy="0" r="4.5"></circle></g><circle r="2" style="fill:var(--ink-muted)"></circle></g>';
+  s += '<rect x="414" y="199" width="32" height="14" rx="2" fill="#1d3e8c" stroke="#0e2257"></rect>' +
+       '<g fill="#d8b64a"><circle cx="420" cy="210" r="1.1"></circle><circle cx="425" cy="210" r="1.1"></circle><circle cx="430" cy="210" r="1.1"></circle><circle cx="435" cy="210" r="1.1"></circle><circle cx="440" cy="210" r="1.1"></circle></g>';
+  // three temperature sensors on the underside of the bar: left end, middle, right end
+  [88, 570, 912].forEach(function(tx){ s += '<rect x="' + (tx - 14) + '" y="199" width="28" height="8" rx="1.5" fill="#2a6bd0" stroke="#17408a"></rect>'; });
+  s += '</g>';
+  // blue clamps holding the bar to the blocks, load cells between block and bar
+  [[110, 128, 168], [810, 828, 868]].forEach(function(c){
+    s += '<rect class="lcblock" x="' + (c[0]+10) + '" y="197" width="60" height="18" rx="2"></rect>';
+    s += '<path d="M' + c[1] + ' 164 h14 v36 h-14 z" fill="#2d5fb0" stroke="#183a78" stroke-width="1.2"></path><path d="M' + c[2] + ' 164 h14 v36 h-14 z" fill="#2d5fb0" stroke="#183a78" stroke-width="1.2"></path>';
+  });
+  function marker(id, cx, cy){ return '<g class="sensor-marker good" id="marker-' + id + '"><circle class="ring" cx="' + cx + '" cy="' + cy + '" r="10"></circle><circle class="core" cx="' + cx + '" cy="' + cy + '" r="9"></circle><circle cx="' + cx + '" cy="' + cy + '" r="3.2" style="fill:var(--ink-muted)"></circle></g>'; }
+  s += marker('strain_left', 150, 206) + marker('strain_right', 850, 206) + marker('accel', 430, 206) + marker('temp', 570, 203) + marker('temp_l', 88, 203) + marker('temp_r', 912, 203);
+  var L = function(x, y, a, id){ return '<text class="rig-lbl" x="' + x + '" y="' + y + '">' + a + '</text><text class="rig-sub" x="' + x + '" y="' + (y+14) + '" id="' + id + '">-</text>'; };
+  s += L(150, 308, 'S1 Load cell L', 'read-strain_left');
+  s += L(850, 308, 'S3 Load cell R', 'read-strain_right');
+  s += L(430, 266, 'S2 Accelerometer', 'read-accel');
+  s += L(570, 266, 'S4 Temperature', 'read-temp');
+  s += L(430, 308, 'Vibration motor', 'read-motor');
+  s += '<text class="rig-lbl" x="80" y="226" style="text-anchor:end">Temp L</text><text class="rig-sub" id="read-temp-l" x="80" y="240" style="text-anchor:end">-</text>' +
+       '<text class="rig-lbl" x="920" y="226" style="text-anchor:start">Temp R</text><text class="rig-sub" id="read-temp-r" x="920" y="240" style="text-anchor:start">-</text>';
+  // breadboard and microcontroller board at the end of the harness
+  s += '<rect x="1000" y="206" width="94" height="58" rx="4" fill="#f1f1ee" stroke="#b9b9b2"></rect>';
+  for(i = 0; i < 9; i++){ s += '<circle cx="' + (1010 + i*9.5) + '" cy="214" r="1.3" fill="#9a9a94"></circle><circle cx="' + (1010 + i*9.5) + '" cy="256" r="1.3" fill="#9a9a94"></circle>'; }
+  ['#d94a3a','#2e9b57','#3a6fd0','#e98b2a','#8a4fb0'].forEach(function(c, k){ s += '<path d="M' + (1012 + k*17) + ' 214 q 8 -22 ' + (14) + ' 0" stroke="' + c + '" stroke-width="2" fill="none"></path><path d="M' + (1016 + k*17) + ' 232 v-18" stroke="' + c + '" stroke-width="1.6"></path>'; });
+  s += '<rect x="1008" y="268" width="78" height="20" rx="3" fill="#1b4f9a" stroke="#0f2f61"></rect>' +
+       '<text x="1047" y="281" text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="8.5" font-weight="700" fill="#fff">MCU board</text>' +
+       '<path d="M1030 192 Q1047 178 1064 192" fill="none" stroke="var(--twin)" stroke-width="2"></path><path d="M1022 184 Q1047 162 1072 184" fill="none" stroke="var(--twin)" stroke-width="2" opacity=".7"></path>' +
+       '<path d="M1014 176 Q1047 146 1080 176" fill="none" stroke="var(--twin)" stroke-width="2" opacity=".45"></path>' +
+       '<text class="rig-note" x="1047" y="132" text-anchor="middle">WiFi to</text><text class="rig-note" x="1047" y="145" text-anchor="middle">broker</text>' +
+       '<text class="rig-note" x="1047" y="302" text-anchor="middle">MKR1000 today,</text><text class="rig-note" x="1047" y="315" text-anchor="middle">CC3220SF target</text>';
+  $('rig-svg').innerHTML = s;
+  var pins = '';
+  for(i = 0; i < 20; i++){ pins += '<circle cx="' + (30 + i*9.5) + '" cy="14.5" r="2"></circle><circle cx="' + (30 + i*9.5) + '" cy="115.5" r="2"></circle>'; }
+  $('board-pins').innerHTML = pins;
+}
+
+// ---------------------------------------------------------------- ingest (one packet event, from the server or the preview)
+function ingest(ev){
+  if(!ev.layers || !ev.layers.length) ev.layers = ev.alert ? [ev.alert.layer || ev.alert.stage] : [];
+  trackScore(ev);
+  S.last = ev;
+  S.counts = ev.counts || S.counts;
+  S.cond = ev.condition || S.cond;
+  S.calibrating = !!(ev.channels && ['temp','hum'].some(function(k){ return ev.channels[k] && ev.channels[k].status === 'calibrating'; }));
+  CH.forEach(function(ch){
+    var c = ev.channels && ev.channels[ch];
+    if(!c || c.obs === null || c.obs === undefined) return;     // a missing sensor has no value to plot
+    var h = S.hist[ch];
+    h.push({obs:c.obs, twin:c.twin, tol:c.tol, z:c.z, status:c.status, note:c.note || ''});
+    if(h.length > N_POINTS) h.shift();
+  });
+  if(ev.alert){ S.alert = ev.alert; S.cleanStreak = 0; }
+  else if(ev.status === 'normal'){ S.cleanStreak++; if(S.cleanStreak >= 6) S.alert = null; }
+  S.all.push(ev); if(S.all.length > MAX_ALL) S.all.shift();
+  pushRow(ev);
+  blinkBoard();
+  render();
+}
+// ---------------------------------------------------------------- scorecard (built from the packet events)
+function trackScore(ev){
+  var mode = ev.relay;
+  if(!mode || mode === 'offline' || mode === 'unknown') return;
+  var caught = ev.layers.length > 0;
+  if(mode === 'pass'){
+    if(S.score.cur){ S.score.cur = null; S.score.grace = 10; }   // the 10-packet window still holds attacked values
+    if(S.score.grace > 0){ S.score.grace--; return; }
+    S.score.honestPackets++; if(caught) S.score.honestAlerts++;
+    return;
+  }
+  var cur = S.score.cur;
+  if(!cur || cur.mode !== mode){
+    cur = S.score.cur = {mode:mode, packets:0, first:null, layers:{}};
+    S.score.eps.push(cur);
+  }
+  cur.packets++;
+  if(caught){
+    if(cur.first === null) cur.first = cur.packets;
+    ev.layers.forEach(function(l){ cur.layers[l] = (cur.layers[l] || 0) + 1; });
+  }
+}
+function renderScore(){
+  var eps = S.score.eps, tb = $('score-rows'), h = '', hit = 0;
+  eps.forEach(function(e){
+    var ls = Object.keys(e.layers).map(function(l){ return esc(l) + ': ' + e.layers[l]; }).join('<br>');
+    var done = e !== S.score.cur, ok = e.first !== null;
+    if(ok) hit++;
+    var chip = ok ? '<span class="status-chip good">Caught</span>' : (done ? '<span class="status-chip critical">Missed</span>' : '<span class="status-chip warning">Running</span>');
+    var kind = e.mode === 'fault' ? ' (fault)' : '';
+    h += '<tr><td>' + esc(SCEN_LABEL[e.mode] || e.mode) + kind + '</td><td>' + e.packets + '</td><td>' + (ok ? e.first + ' packet' + (e.first === 1 ? '' : 's') : '-') +
+         '</td><td>' + (ls || '-') + '</td><td>' + chip + '</td></tr>';
+  });
+  tb.innerHTML = h;
+  $('score-sum').textContent = eps.length ? ('Launched ' + eps.length + ', caught ' + hit + '. Alerts on an honest network (once an attack tail has cleared): ' + S.score.honestAlerts + ' of ' + S.score.honestPackets + ' packets.')
+                                          : 'No attacks launched yet.';
+}
+
+function blinkBoard(){
+  var l = ['led1','led2','led3'].map($);
+  l[0].classList.add('on'); l[1].classList.add('on');
+  if(S.last && S.last.status !== 'normal') l[2].classList.add('on');
+  setTimeout(function(){ l.forEach(function(e){ e.classList.remove('on'); }); }, 250);
+}
+
+// ---------------------------------------------------------------- rendering
+function setStatus(id, cls, text, pulse){
+  $('val-' + id).textContent = text;
+  $('dot-' + id).className = 'dot ' + cls + (pulse ? ' pulse' : '');
+}
+function condText(c){
+  var load = c.load_kg > 0 ? (c.load_kg + ' kg at ' + ({PL:'left',PC:'center',PR:'right'}[c.position])) : 'no load';
+  return load + ', motor ' + (c.pwm > 0 ? c.pwm : 'off');
+}
+function renderSource(live, rec){
+  var banner = $('rec-banner');
+  banner.className = 'rec-banner' + (rec ? ' on' : '');
+  banner.textContent = rec ? 'RECORDED DATA: ' + (S.replay.label || 'ME-2 run') + '. Replayed from an ME-2 recording at real speed. This is not live hardware.' : '';
+  $('source-panel').className = 'panel source-panel' + (live ? ' on' : '');
+  document.querySelectorAll('.src-btn').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-source') === S.source ? 'true' : 'false'); });
+  var sel = $('sel-run'), runs = S.replay.runs || [];
+  if(sel.options.length !== runs.length){
+    sel.innerHTML = runs.map(function(r){ return '<option value="' + esc(r.id) + '">' + esc(r.label) + '</option>'; }).join('');
+  }
+  if(S.replay.run && sel.value !== S.replay.run) sel.value = S.replay.run;
+  sel.disabled = !rec;
+  ['sel-load','sel-pos','sel-pwm'].forEach(function(id){ $(id).disabled = rec || (id === 'sel-pos' && !(S.cond.load_kg > 0)); });
+  $('btn-tare').disabled = rec; $('btn-mass').disabled = rec;
+  $('source-hint').textContent = live ? (rec ? 'showing a recorded run' : 'showing the live board') : '';
+}
+function renderStatus(){
+  var live = S.mode === 'live', prev = S.mode === 'preview';
+  var badge = $('mode-badge');
+  badge.className = 'mode-badge ' + (live ? 'live' : (prev ? 'preview' : 'down'));
+  var rec = live && S.source === 'recorded';
+  badge.textContent = rec ? 'RECORDED' : (live ? 'LIVE' : (prev ? 'SIMULATED PREVIEW' : (S.mode === 'connecting' ? 'CONNECTING' : 'SERVER DOWN')));
+  if(rec) badge.className = 'mode-badge preview';
+  renderSource(live, rec);
+  $('subtitle').textContent = live
+    ? 'Live data from the bridge rig, received over MQTT and checked against the digital twin as it arrives.'
+    : (prev ? 'Simulated preview: readings, MQTT traffic and twin comparisons are generated in this page. Start live_server.py to see the real rig.'
+            : (S.mode === 'connecting' ? 'Connecting to the live server...' : 'Lost the connection to the live server. Retrying...'));
+  setStatus('physical', 'info', condText(S.cond));
+  var brokerOk = prev ? true : S.brokerUp;
+  setStatus('broker', brokerOk ? 'good' : (S.brokerUp === null ? 'warning' : 'critical'),
+            prev ? 'Simulated' : (S.brokerUp === null ? 'Connecting' : (S.brokerUp ? 'Connected' : 'Disconnected')), brokerOk);
+  var sus = S.last && S.last.status === 'suspicious';
+  if(!S.last){ setStatus('twin', 'info', 'Waiting for data'); }
+  else if(S.calibrating){ setStatus('twin', 'warning', 'Learning baseline'); }
+  else { setStatus('twin', sus ? 'critical' : 'good', sus ? 'Diverged' : 'Synchronized'); }
+  var a = S.alert;
+  if(a) setStatus('security', a.severity === 'critical' ? 'critical' : 'warning', 'Alert: ' + a.category, true);
+  else setStatus('security', 'good', 'Monitoring');
+  var ageEl = $('val-age');
+  if(S.age === null || S.age === undefined) ageEl.textContent = '-';
+  else ageEl.textContent = S.age < 100 ? S.age.toFixed(1) + ' s ago' : 'none';
+  $('mqtt-broker-hint').textContent = S.brokerName; $('mqtt-topic-hint').textContent = S.topic;
+  $('cnt-total').textContent = S.counts.total; $('cnt-normal').textContent = S.counts.normal;
+  $('cnt-suspicious').textContent = S.counts.suspicious; $('cnt-rejected').textContent = S.counts.rejected;
+  $('csv-n').textContent = S.all.length ? '(' + S.all.length + ')' : '';
+  document.querySelectorAll('.scen-btn[data-scenario]').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-scenario') === S.relay ? 'true' : 'false'); });
+  $('relay-tag').textContent = live ? ('relay mode: ' + S.relay) : (prev ? 'preview scenario: ' + S.relay : '');
+}
+
+function renderChain(){
+  CH.forEach(function(ch){
+    var h = S.hist[ch], p = h[h.length - 1], lc = S.last && S.last.channels && S.last.channels[ch];
+    if(lc && lc.missing){ $('cv-' + ch).textContent = 'no data'; $('srow-' + ch).querySelector('.dot').className = 'dot critical'; return; }
+    $('cv-' + ch).textContent = p ? fmt(ch, p.obs) : '-';
+    $('srow-' + ch).querySelector('.dot').className = 'dot ' + (p ? worst([p.status]) : 'info');
+  });
+  $('cv-zero').textContent = (S.tare.zeroed || S.tare.state === 'done') ? 'zeroed' : (S.tare.state === 'collecting' ? 'measuring...' : 'not set (twin average)');
+  $('tare-msg').textContent = S.tare.msg || '';
+  $('mass-msg').textContent = (S.tare.mass && S.tare.mass.msg) || '';
+  $('cv-motor').textContent = S.cond.pwm > 0 ? 'on (PWM ' + S.cond.pwm + ')' : 'off';
+  $('mcu-seq').textContent = S.last && S.last.seq !== null && S.last.seq !== undefined ? 'Last packet #' + S.last.seq : '';
+  $('key-note').textContent = S.mode === 'live' && S.keyMode === 'test' ? 'Signed with the TEST key.' : '';
+  $('chain-broker').textContent = S.brokerName;
+  $('chain-topic').textContent = S.topic; $('chain-count').textContent = S.counts.total;
+  var rt = RELAY_TEXT[S.relay] || RELAY_TEXT.pass, atk = S.relay !== 'pass';
+  $('chain-relay').textContent = rt[0]; $('chain-relay-note').textContent = rt[1];
+  $('node-relay').className = 'cnode' + (atk ? ' bad' : '');
+  $('arrow-relay').className = 'carrow' + (atk ? ' bad' : '');
+  var a = S.alert;
+  $('chain-twin').textContent = !S.last ? 'Waiting for data' : (a ? a.category : (S.calibrating ? 'Learning baseline' : 'Normal: matches the twin'));
+  $('node-twin').className = 'cnode' + (a ? (a.severity === 'critical' ? ' bad' : ' warn') : '');
+  $('chain-twin-note').textContent = a ? (a.stage + (a.channel_name && a.channel_name !== 'whole packet' ? ': ' + a.channel_name : '')) : 'AES, HMAC, freshness and twin checks all pass.';
+  $('chain-dash').textContent = S.mode === 'live' ? 'LIVE' : (S.mode === 'preview' ? 'SIMULATED' : S.mode.toUpperCase());
+  $('chain-dash-note').textContent = S.all.length + ' packets kept for the CSV export.';
+}
+
+function renderBridge(){
+  ['strain_left','accel','strain_right'].forEach(function(ch){
+    var h = S.hist[ch], l = h[h.length - 1];
+    if(l) $('read-' + ch).textContent = fmt(ch, l.obs);
+  });
+  var t = S.hist.temp[S.hist.temp.length - 1], hu = S.hist.hum[S.hist.hum.length - 1];
+  var tc = S.last && S.last.raw && S.last.raw.temps_c;     // the firmware's three probes, in the board's order
+  if(tc && tc.length === 3){
+    $('read-temp-l').textContent = fmtNum(tc[0], 1) + ' °C'; $('read-temp').textContent = fmtNum(tc[1], 1) + ' °C'; $('read-temp-r').textContent = fmtNum(tc[2], 1) + ' °C';
+  } else if(t){
+    $('read-temp').textContent = fmtNum(t.obs, 1) + ' °C' + (hu ? ' / ' + fmtNum(hu.obs, 1) + ' %' : '');
+  }
+  function setM(id, list){ var m = $('marker-' + id); m.classList.remove('good','warning','critical'); m.classList.add(worst(list)); }
+  ['strain_left','accel','strain_right'].forEach(function(ch){ var l = S.hist[ch][S.hist[ch].length - 1]; setM(ch, l ? [l.status] : ['calibrating']); });
+  var ts = []; if(t) ts.push(t.status); if(hu) ts.push(hu.status); ['temp','temp_l','temp_r'].forEach(function(id){ setM(id, ts.length ? ts : ['calibrating']); });
+  var c = S.cond, mass = $('mass'), grp = $('mass-grp');
+  if(c.load_kg > 0){
+    grp.style.transform = 'translate(' + POSX[c.position] + 'px,0)';
+    $('mass-lbl').textContent = c.load_kg + ' kg'; mass.classList.add('show');
+  } else { mass.classList.remove('show'); $('mass-lbl').textContent = ''; }
+  var on = c.pwm > 0;
+  $('motor').setAttribute('class', on ? 'motor-on' : '');
+  $('deck-grp').setAttribute('class', on ? 'shake' : '');
+  $('read-motor').textContent = on ? 'on, PWM ' + c.pwm : 'off';
+}
+
+var chartDims = {w:1000, h:250, padL:64, padR:16, padT:14, padB:24};
+function renderChart(){
+  var key = S.active, m = META[key], hist = S.hist[key];
+  var svg = $('chart-svg'); svg.innerHTML = '';
+  var note = $('chart-note'); note.textContent = '';
+  if(hist.length < 2){ return; }
+  var hasTwin = hist.some(function(p){ return p.twin !== null && p.twin !== undefined; });
+  var vals = [];
+  hist.forEach(function(p){
+    vals.push(p.obs);
+    if(p.twin !== null && p.twin !== undefined){ vals.push(p.twin - 2*p.tol, p.twin + 2*p.tol); }
+  });
+  var minV = Math.min.apply(null, vals), maxV = Math.max.apply(null, vals);
+  var pad = (maxV - minV) * 0.1 || 1; minV -= pad; maxV += pad;
+  var d = chartDims, innerW = d.w - d.padL - d.padR, innerH = d.h - d.padT - d.padB;
+  function x(i){ return d.padL + (i/(N_POINTS-1)) * innerW; }
+  function y(v){ return d.padT + innerH - ((v - minV)/(maxV - minV)) * innerH; }
+  var offset = N_POINTS - hist.length;
+  function addEl(tag, attrs, cls){
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for(var k in attrs){ el.setAttribute(k, attrs[k]); }
+    if(cls) el.setAttribute('class', cls);
+    svg.appendChild(el); return el;
+  }
+  for(var g=0; g<=4; g++){
+    var v = minV + (maxV-minV)*g/4, yy = y(v);
+    addEl('line', {x1:d.padL, x2:d.w-d.padR, y1:yy, y2:yy}, 'grid-line');
+    addEl('text', {x:4, y:yy+3}, 'axis-label').textContent = fmtNum(v, m.dec === 0 ? 0 : (m.dec > 2 ? 4 : 2));
+  }
+  addEl('text', {x:d.padL, y:d.h-6}, 'axis-label').textContent = 'older';
+  addEl('text', {x:d.w-d.padR, y:d.h-6, 'text-anchor':'end'}, 'axis-label').textContent = 'now';
+  if(hasTwin){
+    var top = [], bot = [], tw = [];
+    hist.forEach(function(p,i){ if(p.twin != null){ top.push(x(offset+i) + ',' + y(p.twin + 2*p.tol)); tw.push(x(offset+i) + ',' + y(p.twin)); } });
+    for(var i2=hist.length-1; i2>=0; i2--){ if(hist[i2].twin != null) bot.push(x(offset+i2) + ',' + y(hist[i2].twin - 2*hist[i2].tol)); }
+    addEl('polygon', {points: top.concat(bot).join(' ')}, 'band');
+    addEl('polyline', {points: tw.join(' ')}, 'line-twin');
+  } else {
+    note.textContent = 'Learning the normal ' + m.name.toLowerCase() + ' from the first packets (' + (hist[hist.length-1].note || '') + ').';
+  }
+  addEl('polyline', {points: hist.map(function(p,i){ return x(offset+i) + ',' + y(p.obs); }).join(' ')}, 'line-observed');
+  var lastI = hist.length - 1, lp = hist[lastI];
+  if(lp.twin != null) addEl('circle', {cx:x(offset+lastI), cy:y(lp.twin), r:3.5}, 'dot-twin');
+  addEl('circle', {cx:x(offset+lastI), cy:y(lp.obs), r:3.5}, 'dot-observed');
+  var chLine = addEl('line', {x1:0, x2:0, y1:d.padT, y2:d.h-d.padB}, 'crosshair-line');
+  var hit = addEl('rect', {x:d.padL, y:d.padT, width:innerW, height:innerH}, 'hover-hit');
+  var tooltip = $('tooltip'), wrap = $('chart-wrap');
+  function showTip(evt){
+    var rect = svg.getBoundingClientRect(), scale = d.w / rect.width;
+    var mx = (evt.clientX - rect.left) * scale;
+    var idx = Math.round(((mx - d.padL) / innerW) * (N_POINTS-1)) - offset;
+    idx = Math.max(0, Math.min(hist.length-1, idx));
+    var p = hist[idx];
+    chLine.setAttribute('x1', x(offset+idx)); chLine.setAttribute('x2', x(offset+idx)); chLine.style.opacity = 1;
+    tooltip.style.opacity = 1;
+    tooltip.innerHTML = (p.twin != null ? 'twin ' + fmt(key, p.twin) + '<br>' : '') + 'obs &nbsp;' + fmt(key, p.obs) + (p.z != null ? '<br>z ' + p.z.toFixed(1) : '');
+    var wr = wrap.getBoundingClientRect();
+    tooltip.style.left = Math.min(Math.max(evt.clientX - wr.left + 8, 4), wr.width - 150) + 'px'; tooltip.style.top = '6px';
+  }
+  hit.addEventListener('mousemove', showTip);
+  hit.addEventListener('mouseleave', function(){ chLine.style.opacity = 0; tooltip.style.opacity = 0; });
+  $('legend-twin').textContent = lp.twin != null ? fmt(key, lp.twin) : '-';
+  $('legend-observed').textContent = fmt(key, lp.obs);
+  $('legend-z').textContent = lp.z != null ? lp.z.toFixed(1) : '-';
+}
+
+function renderAlert(){
+  var body = $('alert-body'), a = S.alert;
+  if(!a){
+    body.innerHTML = '<div class="alert-calm"><span class="dot good"></span>No active alerts. Every accepted value is within the digital twin’s expected range.</div>';
+    return;
+  }
+  var cls = a.severity === 'critical' ? 'critical' : 'warning';
+  var f = function(k, v){ return '<div class="field"><span class="k">' + k + '</span><span class="v">' + esc(v) + '</span></div>'; };
+  var dec = a.channel === 'accel' ? 4 : (a.channel === 'temp' ? 2 : (a.channel === 'hum' ? 1 : 0));
+  var h = '<div class="alert-card ' + cls + '"><div class="alert-banner ' + cls + '">' + esc(a.category) + '</div>' +
+          f('Topic', a.topic) + f('Publisher', a.publisher) + f('Caught by', a.stage);
+  if(a.obs !== null && a.obs !== undefined){
+    h += f('Channel', a.channel_name) + f('Received value', fmtNum(a.obs, dec) + ' ' + a.unit) +
+         f('Twin expected', fmtNum(a.twin, dec) + ' ' + a.unit) +
+         f('Anomaly score', (a.z === null ? '-' : a.z.toFixed(1)) + ' tolerances');
+  }
+  h += f('Message integrity', a.integrity) + '<div class="alert-foot">' + esc(a.text) + '</div></div>';
+  body.innerHTML = h;
+}
+
+function pushRow(ev){
+  var tb = $('mqtt-rows'), tr = document.createElement('tr');
+  var d = new Date(ev.wall * 1000);
+  var ts = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function(n){ return String(n).padStart(2,'0'); }).join(':') + '.' + String(d.getMilliseconds()).padStart(3,'0');
+  var raw = ev.raw, payload;
+  if(raw && ev.status !== 'rejected'){
+    payload = 'L ' + fmtNum(raw.strain_left, 0) + ' | R ' + fmtNum(raw.strain_right, 0) + ' | ' + fmtNum(raw.accel_rms_g, 4) + ' g | ' + fmtNum(raw.temperature_c, 1) + ' °C | ' + fmtNum(raw.humidity, 1) + ' %';
+  } else payload = ev.reason || 'rejected';
+  var chip = ev.status === 'normal' ? ['good','Normal'] : (ev.status === 'suspicious' ? ['critical','Suspicious'] : ['warning','Rejected' + (ev.fresh && ev.fresh !== 'ACCEPTED' ? ': ' + ev.fresh.toLowerCase() : '')]);
+  tr.innerHTML = '<td>' + ts + '</td><td>' + esc(ev.topic) + '</td><td>' + esc(ev.publisher || '') + ' #' + (ev.seq === null ? '?' : ev.seq) + '</td><td>' + esc(payload) +
+                 '</td><td>' + esc(ev.integrity || '') + '</td><td><span class="status-chip ' + chip[0] + '">' + chip[1] + '</span></td>';
+  tb.insertBefore(tr, tb.firstChild);
+  while(tb.children.length > MAX_ROWS) tb.removeChild(tb.lastChild);
+}
+
+function render(){ renderStatus(); renderChain(); renderBridge(); renderChart(); renderAlert(); renderScore(); }
+
+// ---------------------------------------------------------------- CSV export
+function csvCell(v){
+  if(v === null || v === undefined) return '';
+  var t = String(v);
+  return /[",\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t;
+}
+function buildCSV(){
+  var head = ['time_iso','epoch_s','source','topic','publisher','seq','integrity','freshness','status','reason','load_kg','position','pwm',
+              'temperature_c','humidity','strain_left','strain_right','accel_rms_g'];
+  CH.forEach(function(c){ head.push(c + '_observed', c + '_twin', c + '_tolerance', c + '_z', c + '_status'); });
+  head.push('temp_probe_1_c','temp_probe_2_c','temp_probe_3_c','alert_category','alert_channel','layers','relay_mode');
+  var rows = [head.join(',')];
+  S.all.forEach(function(e){
+    var r = e.raw || {}, c = e.condition || {}, row = [new Date(e.wall*1000).toISOString(), e.wall.toFixed(3), e.sim ? 'simulated' : (e.source === 'recorded' ? 'recorded' : 'live'), e.topic, e.publisher, e.seq, e.integrity, e.fresh,
+      e.status, e.reason, c.load_kg, c.position, c.pwm, r.temperature_c, r.humidity, r.strain_left, r.strain_right, r.accel_rms_g];
+    CH.forEach(function(k){ var q = e.channels && e.channels[k]; row.push(q ? q.obs : '', q ? q.twin : '', q ? q.tol : '', q && q.z != null ? q.z.toFixed(3) : '', q ? q.status : ''); });
+    var tp = (e.raw && e.raw.temps_c) || []; row.push(tp[0], tp[1], tp[2], e.alert ? e.alert.category : '', e.alert ? e.alert.channel : '', (e.layers || []).join('; '), e.relay || '');
+    rows.push(row.map(csvCell).join(','));
+  });
+  return rows.join('\n') + '\n';
+}
+$('btn-csv').addEventListener('click', function(){
+  if(!S.all.length){ $('mqtt-foot').textContent = 'Nothing to export yet: no packets have arrived.'; return; }
+  var d = new Date(), p2 = function(n){ return String(n).padStart(2,'0'); };
+  var name = 'bridge_session_' + d.getFullYear() + p2(d.getMonth()+1) + p2(d.getDate()) + '_' + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds()) + '.csv';
+  try{
+    var url = URL.createObjectURL(new Blob([buildCSV()], {type:'text/csv;charset=utf-8'}));
+    var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); a.remove(); }, 500);
+    $('mqtt-foot').textContent = 'Saved ' + S.all.length + ' packets to ' + name + ' (check your Downloads folder).';
+  } catch(err){ $('mqtt-foot').textContent = 'Could not create the file: ' + err; }
+});
+$('btn-clear').addEventListener('click', function(){ S.all.length = 0; $('mqtt-rows').innerHTML = ''; render(); });
+
+// ---------------------------------------------------------------- controls
+function sendWS(obj){ if(S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj)); }
+function readCond(){ return {load_kg: parseFloat($('sel-load').value), position: $('sel-pos').value, pwm: parseInt($('sel-pwm').value, 10)}; }
+function syncSelectors(c){
+  $('sel-load').value = String(c.load_kg); $('sel-pos').value = c.position; $('sel-pwm').value = String(c.pwm);
+  $('sel-pos').disabled = !(c.load_kg > 0);
+}
+['sel-load','sel-pos','sel-pwm'].forEach(function(id){
+  $(id).addEventListener('change', function(){
+    var c = readCond(); $('sel-pos').disabled = !(c.load_kg > 0);
+    S.cond = c;
+    CH.forEach(function(k){ S.hist[k].length = 0; });
+    if(S.mode === 'live') sendWS(Object.assign({type:'condition'}, c)); else previewSetCondition(c);
+    render();
+  });
+});
+$('btn-tare').addEventListener('click', function(){
+  if(S.mode === 'live') sendWS({type:'tare'}); else previewTare();
+  render();
+});
+$('btn-mass').addEventListener('click', function(){ if(S.mode === 'live') sendWS({type:'masscheck'}); });
+document.querySelectorAll('.src-btn').forEach(function(b){
+  b.addEventListener('click', function(){
+    var src = b.getAttribute('data-source');
+    sendWS({type:'source', source:src, run:$('sel-run').value || null});
+    CH.forEach(function(k){ S.hist[k].length = 0; });
+  });
+});
+$('sel-run').addEventListener('change', function(){
+  if(S.source === 'recorded'){ sendWS({type:'source', source:'recorded', run:$('sel-run').value}); CH.forEach(function(k){ S.hist[k].length = 0; }); }
+});
+$('btn-cal').addEventListener('click', function(){
+  S.hist.temp.length = 0; S.hist.hum.length = 0;
+  if(S.mode === 'live') sendWS({type:'calibrate'}); else previewCalibrate();
+  S.calibrating = true; render();
+});
+document.querySelectorAll('.tab').forEach(function(btn){
+  btn.addEventListener('click', function(){ focusTab(btn.getAttribute('data-sensor')); renderChart(); });
+});
+document.querySelectorAll('.scen-btn[data-scenario]').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var sc = btn.getAttribute('data-scenario');
+    if(S.mode === 'live') sendWS({type:'control', payload: SCEN_PAYLOAD[sc]});
+    else { S.relay = sc; previewScenario(sc); }
+    if(sc === 'offset') focusTab('strain_right');
+    render();
+  });
+});
+function focusTab(ch){
+  S.active = ch;
+  document.querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.getAttribute('data-sensor') === ch ? 'true' : 'false'); });
+}
+
+// ---------------------------------------------------------------- live connection
+function connect(){
+  if(location.protocol === 'file:'){ startPreview(); return; }
+  var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  S.ws = ws;
+  ws.onopen = function(){ S.wsEverOpen = true; stopPreview(); S.mode = 'live'; resetData(); render(); };
+  ws.onmessage = function(m){
+    var e = JSON.parse(m.data);
+    if(e.type === 'packet'){ S.age = 0; ingest(e); }
+    else if(e.type === 'hello'){ if(e.key_mode) S.keyMode = e.key_mode; if(e.source) S.source = e.source; if(e.replay) S.replay = e.replay; if(e.tare) S.tare = e.tare; S.cond = e.condition; syncSelectors(e.condition); S.brokerName = e.broker; S.topic = e.topic; if(e.relay && e.relay.mode) S.relay = e.relay.mode; render(); }
+    else if(e.type === 'status'){ if(e.source) S.source = e.source; S.brokerUp = e.broker_up; S.age = e.age; S.calibrating = e.calibrating && e.calibrating.length > 0; S.counts = e.counts; if(e.tare) S.tare = e.tare; render(); }
+    else if(e.type === 'relay'){ S.relay = e.mode; render(); }
+  };
+  ws.onclose = function(){
+    if(S.mode === 'live'){ S.mode = 'down'; render(); }
+    else if(S.mode === 'connecting') startPreview();
+    setTimeout(connect, 1500);   // keep trying; a live connection replaces the preview
+  };
+  ws.onerror = function(){ try{ ws.close(); }catch(e){} };
+}
+function resetData(){
+  CH.forEach(function(c){ S.hist[c].length = 0; });
+  S.counts = {total:0,normal:0,suspicious:0,rejected:0}; S.alert = null; S.last = null; S.all.length = 0;
+  S.score = {eps:[], cur:null, grace:0, honestPackets:0, honestAlerts:0};
+  $('mqtt-rows').innerHTML = '';
+}
+
+// ---------------------------------------------------------------- simulated preview (same event shape as the server)
+var P = {timer:null, cond:{load_kg:0, position:'PC', pwm:0}, scen:'pass', tick:0, seq:0, cal:{temp:[], hum:[]}, base:null,
+         consec:{}, frozen:{}, history:[], dayOff:{left:18000, right:45000}, off:{left:0, right:0}, tare:'nominal', tbuf:[], rpos:0, lossLog:[], lateTicks:0, lateAlert:null, counts:{total:0,normal:0,suspicious:0,rejected:0}, recent:{}};
+function interp(pts, xv){
+  if(xv <= pts[0][0]) return pts[0][1];
+  for(var i=1;i<pts.length;i++){ if(xv <= pts[i][0]) return pts[i-1][1] + (pts[i][1]-pts[i-1][1]) * (xv-pts[i-1][0])/(pts[i][0]-pts[i-1][0]); }
+  return pts[pts.length-1][1];
+}
+var LV = {}; Object.keys(TWIN.levels).forEach(function(k){ LV[k] = Object.keys(TWIN.levels[k]).map(function(l){ return [parseFloat(l), TWIN.levels[k][l]]; }).sort(function(a,b){return a[0]-b[0];}); });
+function tStrain(cell, c, temp){ var v = interp(LV[cell + '|' + c.position], c.load_kg); if(cell === 'right' && temp != null) v += TWIN.temp_coef_right * (temp - TWIN.temp_ref_right); return v; }
+function tAccel(c){
+  var pos = c.load_kg === 0 ? 'P00' : c.position, k = pos + '|' + c.pwm;
+  if(TWIN.accel_means[k] != null) return TWIN.accel_means[k];
+  return c.pwm === 0 ? 0.0047 : (TWIN.accel_means['PC|' + c.pwm] || 0.0047);
+}
+function gauss(s){ var u = 1 - Math.random(), v = Math.random(); return s * Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v); }
+function zStatus(name, obs, exp, tol){
+  var z = (obs - exp) / tol;
+  var r = P.recent[name] = P.recent[name] || []; r.push(obs); if(r.length > 8) r.shift();
+  var frozen = name !== 'temp' && name !== 'hum' && r.length === 8 && r.every(function(v){ return v === r[0]; });
+  return {obs:obs, twin:exp, tol:tol, z:z, frozen:frozen, status:(Math.abs(z) > 3.2 || frozen || obs <= 0) ? 'suspicious' : 'normal'};
+}
+function meanSd(xs, floor){
+  var m = xs.reduce(function(a,b){return a+b;},0)/xs.length;
+  var sd = Math.sqrt(xs.reduce(function(a,b){return a+(b-m)*(b-m);},0)/(xs.length-1));
+  return [m, Math.max(sd, floor)];
+}
+function previewPacket(){
+  P.tick++; var t = P.tick, c = P.cond;
+  var raw = {
+    temperature_c: 24.9 + 0.25*Math.sin(t/40) + gauss(0.05), humidity: 47.4 + gauss(0.25), temps_c: [25.45 + 0.25*Math.sin(t/40) + gauss(0.05), 25.1 + 0.25*Math.sin(t/40) + gauss(0.05), 24.9 + 0.25*Math.sin(t/40) + gauss(0.05)],
+    strain_left: tStrain('left', c) + P.dayOff.left + gauss(2000), strain_right: tStrain('right', c, 24.9) + P.dayOff.right + gauss(5000),
+    accel_rms_g: Math.max(0.0005, tAccel(c) + gauss(0.0006))
+  };
+  P.seq++; var wall = Date.now()/1000;
+  var ev = {type:'packet', sim:true, wall:wall, topic:'cc32xx/monitor', publisher:'CC3220SF_NODE_01', seq:P.seq, integrity:'HMAC valid', fresh:'ACCEPTED',
+            status:'normal', reason:'', channels:{}, alert:null, condition:c, raw:raw, relay:P.scen, layers:[]};
+  P.history.push(JSON.parse(JSON.stringify(raw))); if(P.history.length > 40) P.history.shift();
+  var lost = P.scen === 'drop' && Math.random() < 0.4;
+  P.lossLog.push(lost); if(P.lossLog.length > 20) P.lossLog.shift();
+  if(lost){ return; }
+  var pre = previewWholePacket(ev, raw);
+  if(pre){ ingest(pre); return; }
+  if(P.scen === 'replay' && P.history.length > 5){
+    var old = P.history[P.rpos++ % (P.history.length-1)];
+    ev.raw = old; ev.seq = Math.max(1, P.seq - 10 - (P.rpos % 5)); ev.fresh = 'REPLAY'; ev.status = 'rejected'; ev.reason = 'REPLAY';
+    P.counts.total++; P.counts.rejected++; ev.counts = Object.assign({}, P.counts);
+    ev.alert = {severity:'warning', category:'Rejected: replay packet', channel:null, channel_name:'whole packet', topic:ev.topic, publisher:ev.publisher,
+                obs:null, twin:null, z:null, unit:'', integrity:ev.integrity, stage:'Receiver freshness', layer:'Receiver freshness',
+                text:'The signature is valid, but the sequence number is not newer than the last accepted packet (REPLAY). Old authentic data is being resent.'};
+    ingest(ev); return;
+  }
+  if(P.scen === 'offset') raw.strain_right += 150000;
+  if(P.scen === 'scale') raw.strain_right = Math.round(raw.strain_right * 1.3);
+  if(P.scen === 'fault') raw.strain_right = 0;
+  if(P.scen === 'freeze'){ ['strain_left','strain_right','accel_rms_g'].forEach(function(k){ raw[k] = P.frozen[k] = (P.frozen[k] != null ? P.frozen[k] : raw[k]); }); }
+  var ch = ev.channels;
+  previewTareCollect(raw);
+  var tol = P.tare === 'done' ? TWIN.tolerance_tared : TWIN.tolerance;
+  ch.strain_left = zStatus('strain_left', raw.strain_left, tStrain('left', c) + P.off.left, tol.left);
+  ch.accel = zStatus('accel', raw.accel_rms_g, tAccel(c), tol.accel);
+  ch.strain_right = zStatus('strain_right', raw.strain_right, tStrain('right', c, P.base ? P.base.temp[0] : raw.temperature_c) + P.off.right, tol.right);
+  if(!P.base){
+    P.cal.temp.push(raw.temperature_c); P.cal.hum.push(raw.humidity);
+    var note = 'learning baseline ' + P.cal.temp.length + '/15';
+    ch.temp = {obs:raw.temperature_c, twin:null, tol:null, z:null, status:'calibrating', note:note};
+    ch.hum = {obs:raw.humidity, twin:null, tol:null, z:null, status:'calibrating', note:note};
+    if(P.cal.temp.length >= 15){ P.base = {temp:meanSd(P.cal.temp, 0.5083), hum:meanSd(P.cal.hum, 1.5143)}; }
+  } else {
+    ch.temp = zStatus('temp', raw.temperature_c, P.base.temp[0], P.base.temp[1]);
+    ch.hum = zStatus('hum', raw.humidity, P.base.hum[0], P.base.hum[1]);
+  }
+  var sus = CH.filter(function(k){ return ch[k] && ch[k].status === 'suspicious'; });
+  CH.forEach(function(k){ P.consec[k] = sus.indexOf(k) >= 0 ? (P.consec[k] || 0) + 1 : 0; });
+  var firing = sus.filter(function(k){ return P.consec[k] >= 2; });
+  ev.status = sus.length ? 'suspicious' : 'normal';
+  P.counts.total++; P.counts[ev.status]++; ev.counts = Object.assign({}, P.counts);
+  if(firing.length){
+    var k0 = firing[0], v = ch[k0], fr = firing.filter(function(k){ return ch[k].frozen; });
+    var cat, sev, why;
+    var lay = 'Digital twin residual';
+    if(v.obs <= 0){ cat = 'Sensor fault likely'; sev = 'warning'; lay = 'Sensor-fault check'; why = 'The reading is zero or implausibly small, which looks like a dropout. Inspect the sensor before assuming an attack.'; }
+    else if(fr.length){ cat = 'Frozen value: possible replayed or stuck sensor'; sev = 'critical'; lay = 'Load-freeze detector'; why = 'The same value repeated with no noise, which a live sensor cannot do. The signature is valid, but the data is not live.'; }
+    else { cat = 'Possible data manipulation'; sev = 'critical'; why = 'The message is cryptographically authentic (HMAC valid) but physically implausible for the current test condition. Crypto checks alone would have accepted it.'; }
+    ev.alert = {severity:sev, category:cat, channel:k0, channel_name:META[k0].name, topic:ev.topic, publisher:ev.publisher, obs:v.obs, twin:v.twin, z:v.z,
+                unit:META[k0].unit, integrity:ev.integrity, stage:lay, layer:lay, text:why};
+  }
+  var extra = previewLoss(ev) || P.lateAlert;
+  if(extra && !ev.alert){ ev.alert = extra; }
+  ingest(ev);
+}
+// attacks that act on the whole packet (the real relay does these on the wire); simplified for the offline preview
+function previewAlert(ev, layer, cat, sev, text){
+  return {severity:sev, category:cat, channel:null, channel_name:'whole packet', topic:ev.topic, publisher:ev.publisher, obs:null, twin:null, z:null,
+          unit:'', integrity:ev.integrity, stage:layer, layer:layer, text:text};
+}
+function previewWholePacket(ev, raw){
+  var m = P.scen;
+  if(m === 'tamper' && Math.random() < 0.5){
+    ev.status = 'rejected'; ev.integrity = 'HMAC invalid (mismatch)'; ev.reason = 'HMAC signature does not match'; ev.raw = null;
+    P.counts.total++; P.counts.rejected++; ev.counts = Object.assign({}, P.counts);
+    ev.alert = previewAlert(ev, 'Encryption / tag', 'Rejected: signature check failed', 'warning', 'The HMAC does not match the message. The packet was altered or forged without the key.');
+    return ev;
+  }
+  if(m === 'freshreplay' && P.history.length > 9){
+    ev.raw = JSON.parse(JSON.stringify(P.history[(P.rpos++) % (P.history.length - 8)]));
+    ev.status = 'suspicious'; P.counts.total++; P.counts.suspicious++; ev.counts = Object.assign({}, P.counts);
+    var c = ev.condition;
+    ev.channels = {strain_left:zStatus('strain_left', ev.raw.strain_left, tStrain('left', c) + P.off.left, (P.tare === 'done' ? TWIN.tolerance_tared : TWIN.tolerance).left)};
+    ev.channels.strain_left.status = 'normal';
+    ev.alert = previewAlert(ev, 'Payload history', 'Replayed payload: old values in a new signed packet', 'critical',
+      'This exact set of sensor values was already received earlier, but the packet carries a fresh sequence number and timestamp. A live sensor never repeats every reading to the last digit, so old data is being resent.');
+    return ev;
+  }
+  if(m === 'delay' || m === 'burst'){
+    P.lateTicks = (P.lateTicks || 0) + 1;
+    if(P.lateTicks >= 2){
+      var late = m === 'delay' ? 2.0 : 3.0 - (P.lateTicks % 3);
+      P.lateAlert = previewAlert(ev, 'Arrival timing', 'Delayed packets', 'warning',
+        'This packet arrived ' + late.toFixed(1) + ' s later than its board timestamp predicts. The signature and the values are fine, so only the timing gives it away. Either the network is slow or an attacker is holding messages back.');
+    }
+  } else { P.lateTicks = 0; P.lateAlert = null; }
+  return null;
+}
+function previewLoss(ev){
+  if(P.scen !== 'drop' || P.lossLog.length < 10) return null;
+  var lost = P.lossLog.filter(Boolean).length, rate = lost / P.lossLog.length;
+  if(rate < 0.2) return null;
+  return previewAlert(ev, 'Receiver freshness (sequence gaps)', 'Packet loss: cause undetermined', 'warning',
+    lost + ' packets are missing out of the last ' + P.lossLog.length + '. A weak network, a broker problem or an attacker dropping messages would all look like this.');
+}
+function startPreview(){
+  if(P.timer) return;
+  S.mode = 'preview'; S.brokerUp = true; S.brokerName = 'simulated'; S.topic = 'cc32xx/monitor'; S.relay = 'pass';
+  resetData(); syncSelectors(P.cond); S.cond = P.cond; render();
+  P.timer = setInterval(function(){ S.age = 0.3; previewPacket(); }, 1000);
+}
+function stopPreview(){ if(P.timer){ clearInterval(P.timer); P.timer = null; } }
+function previewSetCondition(c){ P.cond = c; P.consec = {}; P.recent = {}; P.frozen = {}; }
+function previewTare(){
+  if(P.cond.load_kg > 0){ P.tare = 'refused'; S.tare = {state:'refused', msg:'Zeroing needs an empty bridge: remove the weight and set the load to None first.'}; return; }
+  if(P.scen !== 'pass'){ P.tare = 'refused'; S.tare = {state:'refused', msg:'Zeroing is only allowed on an honest network: an attacker could bake an offset into the zero.'}; return; }
+  P.tare = 'collecting'; P.tbuf = []; S.tare = {state:'collecting', msg:'Measuring the empty-bridge zero: 0/8 packets.'};
+}
+function previewTareCollect(raw){
+  if(P.tare !== 'collecting') return;
+  if(P.cond.load_kg > 0){ P.tare = 'refused'; S.tare = {state:'refused', msg:'The load was changed during zeroing.'}; return; }
+  P.tbuf.push([raw.strain_left, raw.strain_right]);
+  if(P.tbuf.length < 8){ S.tare = {state:'collecting', msg:'Measuring the empty-bridge zero: ' + P.tbuf.length + '/8 packets.'}; return; }
+  var med = function(i){ var a = P.tbuf.map(function(r){ return r[i]; }).sort(function(x,y){ return x-y; }); return a[4]; };
+  P.off = {left: med(0) - interp(LV['left|PC'], 0), right: med(1) - (interp(LV['right|PC'], 0) + TWIN.temp_coef_right * (24.9 - TWIN.temp_ref_right))};
+  P.tare = 'done';
+  S.tare = {state:'done', msg:'Zeroed. Offset vs twin: left ' + Math.round(P.off.left).toLocaleString('en-US') + ', right ' + Math.round(P.off.right).toLocaleString('en-US') + ' counts. Tolerance now excludes the day-to-day zero shift.'};
+}
+function previewCalibrate(){ P.base = null; P.cal = {temp:[], hum:[]}; }
+function previewScenario(sc){ P.scen = sc; P.frozen = {}; P.rpos = 0; P.lossLog = []; P.lateTicks = 0; P.lateAlert = null; }
+
+buildRig();
+syncSelectors(S.cond);
+render();
+connect();
+})();
+</script>
+</body>
+</html>

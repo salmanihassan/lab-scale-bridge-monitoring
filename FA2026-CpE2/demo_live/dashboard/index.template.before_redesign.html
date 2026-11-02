@@ -1,0 +1,556 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bridge Digital Twin</title>
+<style>
+/*CSS_ORIGINAL*/
+  /* ---- additions for the live version ---- */
+  .statusbar{background:#18232b;}
+  .mode-badge{font-family:var(--font-mono); font-size:.66rem; font-weight:700; letter-spacing:.06em; padding:.12rem .5rem; border-radius:999px; margin-left:auto;}
+  .mode-badge.live{background:var(--good-bg); color:var(--good);}
+  .mode-badge.preview{background:var(--warning-bg); color:var(--warning);}
+  .mode-badge.down{background:var(--critical-bg); color:var(--critical);}
+  .cond-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:.7rem; align-items:end;}
+  .cond-grid label{display:flex; flex-direction:column; gap:.25rem; font-size:.66rem; text-transform:uppercase; letter-spacing:.04em; color:var(--ink-muted);}
+  .cond-grid select,.btn{font-family:var(--font-body); font-size:.82rem; padding:.45rem .55rem; border-radius:8px; border:1px solid var(--border); background:var(--surface-2); color:var(--ink);}
+  .btn{cursor:pointer; font-weight:600;}
+  .btn:hover{filter:brightness(1.04);}
+  .cond-note{margin-top:.6rem; font-size:.74rem; color:var(--ink-muted);}
+  .load-label{font-family:var(--font-mono); font-size:9px; fill:var(--twin);}
+  .alert-foot{grid-column:1/-1; font-size:.76rem; color:var(--ink-muted); border-top:1px solid var(--border); padding-top:.5rem; margin-top:.2rem;}
+  .alert-card.info{background:var(--accent-soft); border:1px solid color-mix(in srgb, var(--twin) 40%, transparent);}
+  .chart-note{font-size:.72rem; color:var(--ink-faint); margin-top:.2rem;}
+  .relay-tag{display:flex; align-items:center; color:var(--ink-faint); font-size:.68rem; font-family:var(--font-mono); margin-left:.4rem;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="statusbar" id="statusbar" aria-live="polite">
+    <span class="brand">BRIDGE TWIN MONITOR</span>
+    <span class="status-item"><span class="dot info" id="dot-physical"></span><span class="label">Physical</span><span class="value" id="val-physical">-</span></span>
+    <span class="status-item"><span class="dot warning" id="dot-broker"></span><span class="label">MQTT Broker</span><span class="value" id="val-broker">Connecting</span></span>
+    <span class="status-item"><span class="dot info" id="dot-twin"></span><span class="label">Digital Twin</span><span class="value" id="val-twin">Waiting for data</span></span>
+    <span class="status-item"><span class="dot good" id="dot-security"></span><span class="label">Cybersecurity</span><span class="value" id="val-security">Monitoring</span></span>
+    <span class="status-item"><span class="label">Last packet</span><span class="value" id="val-age">-</span></span>
+    <span class="mode-badge preview" id="mode-badge">CONNECTING</span>
+  </header>
+
+  <main class="content">
+    <div class="pagehead">
+      <h1>Bridge Digital Twin &amp; Cybersecurity Monitor</h1>
+      <p class="subtitle" id="subtitle">Connecting to the live server...</p>
+    </div>
+
+    <section class="grid-top">
+      <div class="panel bridge-panel">
+        <div class="panel-head">
+          <h2>Live Bridge View</h2>
+          <span class="hint">Sensors -&gt; Edge -&gt; Broker -&gt; Twin</span>
+        </div>
+        <div class="bridge-svg-wrap">
+          <svg viewBox="0 0 560 190" role="img" aria-label="Simplified bridge girder with four sensor locations">
+            <rect class="pier" x="40" y="120" width="26" height="46"></rect>
+            <rect class="pier" x="494" y="120" width="26" height="46"></rect>
+            <g class="pier-hatch">
+              <line x1="44" y1="126" x2="60" y2="142"></line><line x1="44" y1="136" x2="50" y2="142"></line><line x1="54" y1="126" x2="60" y2="132"></line>
+              <line x1="498" y1="126" x2="514" y2="142"></line><line x1="498" y1="136" x2="504" y2="142"></line><line x1="508" y1="126" x2="514" y2="132"></line>
+            </g>
+            <line class="deck" x1="30" y1="120" x2="530" y2="120"></line>
+            <g class="deck" stroke-width="1.4" opacity=".55">
+              <line x1="90" y1="120" x2="120" y2="96"></line><line x1="150" y1="120" x2="180" y2="96"></line><line x1="210" y1="120" x2="240" y2="96"></line>
+              <line x1="270" y1="120" x2="300" y2="96"></line><line x1="330" y1="120" x2="360" y2="96"></line><line x1="390" y1="120" x2="420" y2="96"></line>
+              <line x1="450" y1="120" x2="480" y2="96"></line><line x1="30" y1="96" x2="530" y2="96"></line>
+            </g>
+            <g id="load-icon" class="load-icon">
+              <rect x="-16" y="76" width="32" height="18" rx="3"></rect>
+              <text class="load-label" id="load-label" x="0" y="72" text-anchor="middle">0.5 kg</text>
+            </g>
+            <line class="leader" x1="80" y1="120" x2="80" y2="150"></line>
+            <line class="leader" x1="280" y1="96" x2="280" y2="46"></line>
+            <line class="leader" x1="480" y1="120" x2="480" y2="150"></line>
+            <line class="leader" x1="390" y1="96" x2="390" y2="46"></line>
+
+            <g class="sensor-marker good" id="marker-strain_left">
+              <circle class="ring" cx="80" cy="120" r="9"></circle><circle class="core" cx="80" cy="120" r="9"></circle>
+              <text x="80" y="167" text-anchor="middle" font-size="10" font-weight="600">S1 Load cell L</text>
+              <text class="sub" x="80" y="179" text-anchor="middle" font-size="9" id="read-strain_left">-</text>
+            </g>
+            <g class="sensor-marker good" id="marker-accel">
+              <circle class="ring" cx="280" cy="96" r="9"></circle><circle class="core" cx="280" cy="96" r="9"></circle>
+              <text x="280" y="38" text-anchor="middle" font-size="10" font-weight="600">S2 Accelerometer</text>
+              <text class="sub" x="280" y="26" text-anchor="middle" font-size="9" id="read-accel">-</text>
+            </g>
+            <g class="sensor-marker good" id="marker-strain_right">
+              <circle class="ring" cx="480" cy="120" r="9"></circle><circle class="core" cx="480" cy="120" r="9"></circle>
+              <text x="480" y="167" text-anchor="middle" font-size="10" font-weight="600">S3 Load cell R</text>
+              <text class="sub" x="480" y="179" text-anchor="middle" font-size="9" id="read-strain_right">-</text>
+            </g>
+            <g class="sensor-marker good" id="marker-temp">
+              <circle class="ring" cx="390" cy="96" r="9"></circle><circle class="core" cx="390" cy="96" r="9"></circle>
+              <text x="390" y="38" text-anchor="middle" font-size="10" font-weight="600">S4 Temperature</text>
+              <text class="sub" x="390" y="26" text-anchor="middle" font-size="9" id="read-temp">-</text>
+            </g>
+          </svg>
+        </div>
+        <div class="pipeline" aria-hidden="true">
+          <span class="pipe-node">Sensors</span><span class="pipe-arrow"><span class="pipe-dot flow"></span></span>
+          <span class="pipe-node">Edge (CC3220)</span><span class="pipe-arrow"><span class="pipe-dot flow" style="animation-delay:.4s"></span></span>
+          <span class="pipe-node">MQTT Broker</span><span class="pipe-arrow"><span class="pipe-dot flow" style="animation-delay:.8s"></span></span>
+          <span class="pipe-node">Twin + Security</span><span class="pipe-arrow"><span class="pipe-dot flow" style="animation-delay:1.2s"></span></span>
+          <span class="pipe-node">Dashboard</span>
+        </div>
+      </div>
+
+      <div class="panel twin-panel">
+        <div class="panel-head">
+          <h2>Digital Twin vs. Observed</h2>
+          <span class="hint">&#177;2 tolerance expected band</span>
+        </div>
+        <div class="tabs" role="tablist" aria-label="Select sensor">
+          <button class="tab" role="tab" id="tab-strain_left" aria-selected="true" data-sensor="strain_left">S1 Load L</button>
+          <button class="tab" role="tab" id="tab-accel" aria-selected="false" data-sensor="accel">S2 Accel</button>
+          <button class="tab" role="tab" id="tab-strain_right" aria-selected="false" data-sensor="strain_right">S3 Load R</button>
+          <button class="tab" role="tab" id="tab-temp" aria-selected="false" data-sensor="temp">S4 Temp</button>
+        </div>
+        <div class="legend">
+          <span class="legend-item"><span class="swatch twin"></span>Twin expected <span class="val" id="legend-twin">-</span></span>
+          <span class="legend-item"><span class="swatch observed"></span>Observed <span class="val" id="legend-observed">-</span></span>
+          <span class="legend-item">z-score <span class="val" id="legend-z">-</span></span>
+        </div>
+        <div class="chart-wrap" id="chart-wrap">
+          <svg id="chart-svg" viewBox="0 0 520 190" role="img" aria-label="Time series comparing the digital twin's expected value to the observed sensor value"></svg>
+          <div class="tooltip" id="tooltip"></div>
+        </div>
+        <div class="chart-note" id="chart-note"></div>
+      </div>
+    </section>
+
+    <section class="panel cond-panel">
+      <div class="panel-head">
+        <h2>Test condition</h2>
+        <span class="hint">Tells the twin what load the rig is under</span>
+      </div>
+      <div class="cond-grid">
+        <label>Load on the beam
+          <select id="sel-load">
+            <option value="0">None</option><option value="0.25">0.25 kg</option><option value="0.5">0.5 kg</option><option value="1">1.0 kg</option>
+          </select></label>
+        <label>Load position
+          <select id="sel-pos"><option value="PL">Left</option><option value="PC" selected>Center</option><option value="PR">Right</option></select></label>
+        <label>Vibration motor
+          <select id="sel-pwm"><option value="0">Off</option><option value="64">Low (64)</option><option value="128">Medium (128)</option><option value="192">High (192)</option></select></label>
+        <button class="btn" id="btn-cal" title="Learn the normal temperature and humidity from the next packets">Learn temperature baseline</button>
+      </div>
+      <p class="cond-note">Place the weight on the bridge, then set it here. The twin's expected values move with it, so a real load change is not mistaken for an attack.</p>
+    </section>
+
+    <section class="panel alert-panel">
+      <div class="panel-head">
+        <h2>Cyber-Physical Alert Panel</h2>
+        <span class="hint">Evidence, not a verdict</span>
+      </div>
+      <div id="alert-body"></div>
+    </section>
+
+    <section class="panel mqtt-panel">
+      <div class="panel-head">
+        <h2>Live MQTT Traffic</h2>
+        <span class="hint">Broker: <span id="mqtt-broker-hint">-</span> &middot; topic <span id="mqtt-topic-hint">-</span></span>
+      </div>
+      <div class="mqtt-summary">
+        <span>Received <b id="cnt-total">0</b></span><span>Normal <b id="cnt-normal">0</b></span>
+        <span>Suspicious <b id="cnt-suspicious">0</b></span><span>Rejected <b id="cnt-rejected">0</b></span>
+      </div>
+      <div class="mqtt-table-wrap">
+        <table class="mqtt">
+          <thead><tr><th>Time</th><th>Topic</th><th>Publisher</th><th>Payload</th><th>Integrity</th><th>Status</th></tr></thead>
+          <tbody id="mqtt-rows"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="scenario-bar" role="group" aria-label="Demo controls: attacker on the network">
+    <span class="label">Attacker on the network</span>
+    <button class="scen-btn" data-scenario="pass" aria-pressed="true">Honest network</button>
+    <button class="scen-btn" data-scenario="offset" aria-pressed="false">Spoof load cell R</button>
+    <button class="scen-btn" data-scenario="freeze" aria-pressed="false">Freeze sensors</button>
+    <button class="scen-btn" data-scenario="replay" aria-pressed="false">Replay old data</button>
+    <button class="scen-btn" data-scenario="drop" aria-pressed="false">Drop packets</button>
+    <span class="relay-tag" id="relay-tag"></span>
+  </footer>
+</div>
+
+<script>
+(function(){
+"use strict";
+var TWIN = /*TWIN_JSON*/;
+
+// ---------------------------------------------------------------- metadata
+var CH = ['strain_left','accel','strain_right','temp'];
+var META = {
+  strain_left:  {id:'S1', name:'Load cell L',  unit:'counts', dec:0},
+  accel:        {id:'S2', name:'Accelerometer', unit:'g',      dec:4},
+  strain_right: {id:'S3', name:'Load cell R',  unit:'counts', dec:0},
+  temp:         {id:'S4', name:'Temperature',  unit:'°C', dec:2}
+};
+var N_POINTS = 60;
+var SCEN_PAYLOAD = {
+  pass:{mode:'pass'}, offset:{mode:'offset', channel:'strain_right', delta:150000}, freeze:{mode:'freeze'},
+  replay:{mode:'replay'}, drop:{mode:'drop', prob:0.4}
+};
+var POSX = {PL:155, PC:280, PR:405};
+
+var S = {
+  mode:'connecting', hist:{}, active:'strain_left', counts:{total:0,normal:0,suspicious:0,rejected:0},
+  alert:null, cleanStreak:0, cond:{load_kg:0, position:'PC', pwm:0}, brokerUp:null, age:null, relay:'pass',
+  calibrating:false, brokerName:'-', topic:'-', last:null, wsEverOpen:false
+};
+CH.forEach(function(c){ S.hist[c] = []; });
+
+function fmtNum(v, dec){
+  if(v === null || v === undefined || isNaN(v)) return '-';
+  return Number(v).toLocaleString('en-US', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+}
+function fmt(ch, v){ var m = META[ch]; return fmtNum(v, m.dec) + ' ' + m.unit; }
+function $(id){ return document.getElementById(id); }
+function esc(t){ return String(t).replace(/[&<>]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]; }); }
+
+// ---------------------------------------------------------------- ingest (one packet event, from the server or the preview)
+function ingest(ev){
+  S.last = ev;
+  S.counts = ev.counts || S.counts;
+  S.cond = ev.condition || S.cond;
+  var anyChannel = false;
+  CH.forEach(function(ch){
+    var c = ev.channels && ev.channels[ch];
+    if(!c) return;
+    anyChannel = true;
+    var h = S.hist[ch];
+    h.push({obs:c.obs, twin:c.twin, tol:c.tol, z:c.z, status:c.status, note:c.note || ''});
+    if(h.length > N_POINTS) h.shift();
+  });
+  if(ev.alert){ S.alert = ev.alert; S.cleanStreak = 0; }
+  else if(ev.status === 'normal'){ S.cleanStreak++; if(S.cleanStreak >= 6) S.alert = null; }
+  pushRow(ev);
+  render();
+}
+
+// ---------------------------------------------------------------- rendering
+function setStatus(id, cls, text, pulse){
+  $('val-' + id).textContent = text;
+  $('dot-' + id).className = 'dot ' + cls + (pulse ? ' pulse' : '');
+}
+function condText(c){
+  var load = c.load_kg > 0 ? (c.load_kg + ' kg at ' + ({PL:'left',PC:'center',PR:'right'}[c.position])) : 'no load';
+  return load + ', motor ' + (c.pwm > 0 ? c.pwm : 'off');
+}
+function renderStatus(){
+  var live = S.mode === 'live', prev = S.mode === 'preview';
+  var badge = $('mode-badge');
+  badge.className = 'mode-badge ' + (live ? 'live' : (prev ? 'preview' : 'down'));
+  badge.textContent = live ? 'LIVE' : (prev ? 'SIMULATED PREVIEW' : (S.mode === 'connecting' ? 'CONNECTING' : 'SERVER DOWN'));
+  $('subtitle').textContent = live
+    ? 'Live data from the bridge rig, received over MQTT and checked against the digital twin as it arrives.'
+    : (prev ? 'Simulated preview: readings, MQTT traffic and twin comparisons are generated in this page. Start live_server.py to see the real rig.'
+            : (S.mode === 'connecting' ? 'Connecting to the live server...' : 'Lost the connection to the live server. Retrying...'));
+  setStatus('physical', 'info', condText(S.cond));
+  var brokerOk = prev ? true : S.brokerUp;
+  setStatus('broker', brokerOk ? 'good' : (S.brokerUp === null ? 'warning' : 'critical'),
+            prev ? 'Simulated' : (S.brokerUp === null ? 'Connecting' : (S.brokerUp ? 'Connected' : 'Disconnected')), brokerOk);
+  var sus = S.last && S.last.status === 'suspicious', rej = S.last && S.last.status === 'rejected';
+  if(!S.last){ setStatus('twin', 'info', 'Waiting for data'); }
+  else if(S.calibrating){ setStatus('twin', 'warning', 'Learning baseline'); }
+  else { setStatus('twin', sus ? 'critical' : 'good', sus ? 'Diverged' : 'Synchronized'); }
+  var a = S.alert;
+  if(a) setStatus('security', a.severity === 'critical' ? 'critical' : 'warning', 'Alert: ' + a.category, true);
+  else setStatus('security', 'good', 'Monitoring');
+  var ageEl = $('val-age');
+  if(S.age === null || S.age === undefined) ageEl.textContent = '-';
+  else ageEl.textContent = S.age < 100 ? S.age.toFixed(1) + ' s ago' : 'none';
+  $('mqtt-broker-hint').textContent = S.brokerName; $('mqtt-topic-hint').textContent = S.topic;
+  $('cnt-total').textContent = S.counts.total; $('cnt-normal').textContent = S.counts.normal;
+  $('cnt-suspicious').textContent = S.counts.suspicious; $('cnt-rejected').textContent = S.counts.rejected;
+  document.querySelectorAll('.scen-btn').forEach(function(b){ b.setAttribute('aria-pressed', b.getAttribute('data-scenario') === S.relay ? 'true' : 'false'); });
+  $('relay-tag').textContent = live ? ('relay: ' + S.relay) : (prev ? 'preview scenario: ' + S.relay : '');
+}
+
+function renderBridge(){
+  CH.forEach(function(ch){
+    var h = S.hist[ch], last = h[h.length - 1];
+    var marker = $('marker-' + ch);
+    if(!last){ $('read-' + ch).textContent = '-'; return; }
+    $('read-' + ch).textContent = fmt(ch, last.obs);
+    marker.classList.remove('good','warning','critical');
+    marker.classList.add(last.status === 'suspicious' ? 'critical' : (last.status === 'calibrating' ? 'warning' : 'good'));
+  });
+  var icon = $('load-icon'), c = S.cond;
+  if(c.load_kg > 0){
+    icon.setAttribute('transform', 'translate(' + POSX[c.position] + ',0)');
+    $('load-label').textContent = c.load_kg + ' kg';
+    icon.classList.add('show');
+  } else icon.classList.remove('show');
+}
+
+var chartDims = {w:520, h:190, padL:48, padR:12, padT:14, padB:22};
+function renderChart(){
+  var key = S.active, m = META[key], hist = S.hist[key];
+  var svg = $('chart-svg'); svg.innerHTML = '';
+  var note = $('chart-note'); note.textContent = '';
+  if(hist.length < 2){ return; }
+  var hasTwin = hist.some(function(p){ return p.twin !== null && p.twin !== undefined; });
+  var vals = [];
+  hist.forEach(function(p){
+    vals.push(p.obs);
+    if(p.twin !== null && p.twin !== undefined){ vals.push(p.twin - 2*p.tol, p.twin + 2*p.tol); }
+  });
+  var minV = Math.min.apply(null, vals), maxV = Math.max.apply(null, vals);
+  var pad = (maxV - minV) * 0.1 || 1; minV -= pad; maxV += pad;
+  var d = chartDims, innerW = d.w - d.padL - d.padR, innerH = d.h - d.padT - d.padB;
+  function x(i){ return d.padL + (i/(N_POINTS-1)) * innerW; }
+  function y(v){ return d.padT + innerH - ((v - minV)/(maxV - minV)) * innerH; }
+  var offset = N_POINTS - hist.length;
+  function addEl(tag, attrs, cls){
+    var el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for(var k in attrs){ el.setAttribute(k, attrs[k]); }
+    if(cls) el.setAttribute('class', cls);
+    svg.appendChild(el); return el;
+  }
+  for(var g=0; g<=3; g++){
+    var v = minV + (maxV-minV)*g/3, yy = y(v);
+    addEl('line', {x1:d.padL, x2:d.w-d.padR, y1:yy, y2:yy}, 'grid-line');
+    addEl('text', {x:4, y:yy+3}, 'axis-label').textContent = fmtNum(v, m.dec === 0 ? 0 : (m.dec > 2 ? 4 : 2));
+  }
+  addEl('text', {x:d.padL, y:d.h-4}, 'axis-label').textContent = 'older';
+  addEl('text', {x:d.w-d.padR, y:d.h-4, 'text-anchor':'end'}, 'axis-label').textContent = 'now';
+  if(hasTwin){
+    var top = [], bot = [];
+    hist.forEach(function(p,i){ if(p.twin != null) top.push(x(offset+i) + ',' + y(p.twin + 2*p.tol)); });
+    for(var i2=hist.length-1; i2>=0; i2--){ if(hist[i2].twin != null) bot.push(x(offset+i2) + ',' + y(hist[i2].twin - 2*hist[i2].tol)); }
+    addEl('polygon', {points: top.concat(bot).join(' ')}, 'band');
+    addEl('polyline', {points: hist.filter(function(p){return p.twin != null;}).map(function(p){ var i = hist.indexOf(p); return x(offset+i) + ',' + y(p.twin); }).join(' ')}, 'line-twin');
+  } else {
+    note.textContent = 'Learning the normal temperature from the first packets (' + (hist[hist.length-1].note || '') + ').';
+  }
+  addEl('polyline', {points: hist.map(function(p,i){ return x(offset+i) + ',' + y(p.obs); }).join(' ')}, 'line-observed');
+  var lastI = hist.length - 1, lp = hist[lastI];
+  if(lp.twin != null) addEl('circle', {cx:x(offset+lastI), cy:y(lp.twin), r:3}, 'dot-twin');
+  addEl('circle', {cx:x(offset+lastI), cy:y(lp.obs), r:3}, 'dot-observed');
+  var chLine = addEl('line', {x1:0, x2:0, y1:d.padT, y2:d.h-d.padB}, 'crosshair-line');
+  var hit = addEl('rect', {x:d.padL, y:d.padT, width:innerW, height:innerH}, 'hover-hit');
+  var tooltip = $('tooltip'), wrap = $('chart-wrap');
+  function showTip(evt){
+    var rect = svg.getBoundingClientRect(), scale = d.w / rect.width;
+    var mx = (evt.clientX - rect.left) * scale;
+    var idx = Math.round(((mx - d.padL) / innerW) * (N_POINTS-1)) - offset;
+    idx = Math.max(0, Math.min(hist.length-1, idx));
+    var p = hist[idx];
+    chLine.setAttribute('x1', x(offset+idx)); chLine.setAttribute('x2', x(offset+idx)); chLine.style.opacity = 1;
+    tooltip.style.opacity = 1;
+    tooltip.innerHTML = (p.twin != null ? 'twin ' + fmt(key, p.twin) + '<br>' : '') + 'obs &nbsp;' + fmt(key, p.obs) + (p.z != null ? '<br>z ' + p.z.toFixed(1) : '');
+    var wr = wrap.getBoundingClientRect();
+    tooltip.style.left = Math.min(Math.max(evt.clientX - wr.left + 8, 4), wr.width - 130) + 'px'; tooltip.style.top = '6px';
+  }
+  hit.addEventListener('mousemove', showTip);
+  hit.addEventListener('mouseleave', function(){ chLine.style.opacity = 0; tooltip.style.opacity = 0; });
+  $('legend-twin').textContent = lp.twin != null ? fmt(key, lp.twin) : '-';
+  $('legend-observed').textContent = fmt(key, lp.obs);
+  $('legend-z').textContent = lp.z != null ? lp.z.toFixed(1) : '-';
+}
+
+function renderAlert(){
+  var body = $('alert-body'), a = S.alert;
+  if(!a){
+    body.innerHTML = '<div class="alert-calm"><span class="dot good"></span>No active alerts. Every accepted value is within the digital twin’s expected range.</div>';
+    return;
+  }
+  var cls = a.severity === 'critical' ? 'critical' : 'warning';
+  var f = function(k, v){ return '<div class="field"><span class="k">' + k + '</span><span class="v">' + esc(v) + '</span></div>'; };
+  var h = '<div class="alert-card ' + cls + '"><div class="alert-banner ' + cls + '">' + esc(a.category) + '</div>' +
+          f('Topic', a.topic) + f('Publisher', a.publisher) + f('Caught by', a.stage);
+  if(a.obs !== null && a.obs !== undefined){
+    h += f('Channel', a.channel_name) + f('Received value', fmtNum(a.obs, a.channel === 'accel' ? 4 : (a.channel === 'temp' ? 2 : 0)) + ' ' + a.unit) +
+         f('Twin expected', fmtNum(a.twin, a.channel === 'accel' ? 4 : (a.channel === 'temp' ? 2 : 0)) + ' ' + a.unit) +
+         f('Anomaly score', (a.z === null ? '-' : a.z.toFixed(1)) + ' tolerances');
+  }
+  h += f('Message integrity', a.integrity) + '<div class="alert-foot">' + esc(a.text) + '</div></div>';
+  body.innerHTML = h;
+}
+
+function pushRow(ev){
+  var tb = $('mqtt-rows'), tr = document.createElement('tr');
+  var d = new Date(ev.wall * 1000);
+  var ts = [d.getHours(), d.getMinutes(), d.getSeconds()].map(function(n){ return String(n).padStart(2,'0'); }).join(':') + '.' + String(d.getMilliseconds()).padStart(3,'0');
+  var raw = ev.raw, payload;
+  if(raw && ev.status !== 'rejected'){
+    payload = 'L ' + fmtNum(raw.strain_left, 0) + ' | R ' + fmtNum(raw.strain_right, 0) + ' | ' + fmtNum(raw.accel_rms_g, 4) + ' g | ' + fmtNum(raw.temperature_c, 1) + ' °C';
+  } else payload = ev.reason || 'rejected';
+  var chip = ev.status === 'normal' ? ['good','Normal'] : (ev.status === 'suspicious' ? ['critical','Suspicious'] : ['warning','Rejected' + (ev.fresh && ev.fresh !== 'ACCEPTED' ? ': ' + ev.fresh.toLowerCase() : '')]);
+  tr.innerHTML = '<td>' + ts + '</td><td>' + esc(ev.topic) + '</td><td>' + esc(ev.publisher || '') + ' #' + (ev.seq === null ? '?' : ev.seq) + '</td><td>' + esc(payload) +
+                 '</td><td>' + esc(ev.integrity || '') + '</td><td><span class="status-chip ' + chip[0] + '">' + chip[1] + '</span></td>';
+  tb.insertBefore(tr, tb.firstChild);
+  while(tb.children.length > 12) tb.removeChild(tb.lastChild);
+}
+
+function render(){ renderStatus(); renderBridge(); renderChart(); renderAlert(); }
+
+// ---------------------------------------------------------------- controls
+function sendWS(obj){ if(S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj)); }
+function readCond(){ return {load_kg: parseFloat($('sel-load').value), position: $('sel-pos').value, pwm: parseInt($('sel-pwm').value, 10)}; }
+function syncSelectors(c){
+  $('sel-load').value = String(c.load_kg); $('sel-pos').value = c.position; $('sel-pwm').value = String(c.pwm);
+  $('sel-pos').disabled = !(c.load_kg > 0);
+}
+['sel-load','sel-pos','sel-pwm'].forEach(function(id){
+  $(id).addEventListener('change', function(){
+    var c = readCond(); $('sel-pos').disabled = !(c.load_kg > 0);
+    S.cond = c;
+    CH.forEach(function(k){ S.hist[k].length = 0; });
+    if(S.mode === 'live') sendWS(Object.assign({type:'condition'}, c)); else previewSetCondition(c);
+    render();
+  });
+});
+$('btn-cal').addEventListener('click', function(){
+  S.hist.temp.length = 0;
+  if(S.mode === 'live') sendWS({type:'calibrate'}); else previewCalibrate();
+  S.calibrating = true; render();
+});
+document.querySelectorAll('.tab').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    document.querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected','false'); });
+    btn.setAttribute('aria-selected','true'); S.active = btn.getAttribute('data-sensor'); renderChart();
+  });
+});
+document.querySelectorAll('.scen-btn').forEach(function(btn){
+  btn.addEventListener('click', function(){
+    var sc = btn.getAttribute('data-scenario');
+    if(S.mode === 'live') sendWS({type:'control', payload: SCEN_PAYLOAD[sc]});
+    else { S.relay = sc; previewScenario(sc); }
+    if(sc === 'offset') focusTab('strain_right');
+    render();
+  });
+});
+function focusTab(ch){
+  S.active = ch;
+  document.querySelectorAll('.tab').forEach(function(b){ b.setAttribute('aria-selected', b.getAttribute('data-sensor') === ch ? 'true' : 'false'); });
+}
+
+// ---------------------------------------------------------------- live connection
+function connect(){
+  if(location.protocol === 'file:'){ startPreview(); return; }
+  var ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  S.ws = ws;
+  var timer = setTimeout(function(){ if(!S.wsEverOpen && S.mode === 'connecting') startPreview(); }, 2500);
+  ws.onopen = function(){ clearTimeout(timer); S.wsEverOpen = true; stopPreview(); S.mode = 'live'; resetData(); render(); };
+  ws.onmessage = function(m){
+    var e = JSON.parse(m.data);
+    if(e.type === 'packet'){ S.age = 0; S.calibrating = !!(e.channels && ['temp','hum'].some(function(k){ return e.channels[k] && e.channels[k].status === 'calibrating'; })); ingest(e); }
+    else if(e.type === 'hello'){ S.cond = e.condition; syncSelectors(e.condition); S.brokerName = e.broker; S.topic = e.topic; if(e.relay && e.relay.mode) S.relay = e.relay.mode; render(); }
+    else if(e.type === 'status'){ S.brokerUp = e.broker_up; S.age = e.age; S.calibrating = e.calibrating && e.calibrating.length > 0; S.counts = e.counts; render(); }
+    else if(e.type === 'relay'){ S.relay = e.mode; render(); }
+  };
+  ws.onclose = function(){
+    clearTimeout(timer);
+    if(S.mode === 'live'){ S.mode = 'down'; render(); }
+    else if(S.mode === 'connecting') startPreview();
+    setTimeout(connect, 1500);   // keep trying; a live connection replaces the preview
+  };
+  ws.onerror = function(){ try{ ws.close(); }catch(e){} };
+}
+function resetData(){
+  CH.forEach(function(c){ S.hist[c].length = 0; });
+  S.counts = {total:0,normal:0,suspicious:0,rejected:0}; S.alert = null; S.last = null;
+  $('mqtt-rows').innerHTML = '';
+}
+
+// ---------------------------------------------------------------- simulated preview (same event shape as the server)
+var P = {timer:null, cond:{load_kg:0, position:'PC', pwm:0}, scen:'pass', tick:0, seq:0, cal:{temp:[]}, base:null,
+         consec:{}, frozen:{}, zwin:{}, history:[], rpos:0, counts:{total:0,normal:0,suspicious:0,rejected:0}, recent:{}};
+function interp(pts, xv){
+  if(xv <= pts[0][0]) return pts[0][1];
+  for(var i=1;i<pts.length;i++){ if(xv <= pts[i][0]) return pts[i-1][1] + (pts[i][1]-pts[i-1][1]) * (xv-pts[i-1][0])/(pts[i][0]-pts[i-1][0]); }
+  return pts[pts.length-1][1];
+}
+var LV = {}; Object.keys(TWIN.levels).forEach(function(k){ LV[k] = Object.keys(TWIN.levels[k]).map(function(l){ return [parseFloat(l), TWIN.levels[k][l]]; }).sort(function(a,b){return a[0]-b[0];}); });
+function tStrain(cell, c, temp){ var v = interp(LV[cell + '|' + c.position], c.load_kg); if(cell === 'right' && temp != null) v += TWIN.temp_coef_right * (temp - TWIN.temp_ref_right); return v; }
+function tAccel(c){
+  var pos = c.load_kg === 0 ? 'P00' : c.position, k = pos + '|' + c.pwm;
+  if(TWIN.accel_means[k] != null) return TWIN.accel_means[k];
+  return c.pwm === 0 ? 0.0047 : (TWIN.accel_means['PC|' + c.pwm] || 0.0047);
+}
+function gauss(s){ var u = 1 - Math.random(), v = Math.random(); return s * Math.sqrt(-2*Math.log(u)) * Math.cos(2*Math.PI*v); }
+function zStatus(name, obs, exp, tol){
+  var z = (obs - exp) / tol, w = P.zwin[name] = P.zwin[name] || []; w.push(z); if(w.length > 10) w.shift();
+  var wz = w.length === 10 ? (w.reduce(function(a,b){return a+b;},0)/10) * Math.sqrt(10) : null;
+  var r = P.recent[name] = P.recent[name] || []; r.push(obs); if(r.length > 8) r.shift();
+  var frozen = name !== 'temp' && r.length === 8 && r.every(function(v){ return v === r[0]; });
+  return {obs:obs, twin:exp, tol:tol, z:z, wz:wz, frozen:frozen, fault:obs <= 0, status:(Math.abs(z) > 3.2 || frozen || obs <= 0) ? 'suspicious' : 'normal'};
+}
+function previewPacket(){
+  P.tick++; var t = P.tick, c = P.cond;
+  var raw = {
+    temperature_c: 24.9 + 0.25*Math.sin(t/40) + gauss(0.05), humidity: 47.4 + gauss(0.25),
+    strain_left: tStrain('left', c) + gauss(2000), strain_right: tStrain('right', c, 24.9) + gauss(5000),
+    accel_rms_g: Math.max(0.0005, tAccel(c) + gauss(0.0006))
+  };
+  P.seq++; var wall = Date.now()/1000;
+  var ev = {type:'packet', wall:wall, topic:'cc32xx/monitor', publisher:'CC3220SF_NODE_01', seq:P.seq, integrity:'HMAC valid', fresh:'ACCEPTED',
+            status:'normal', reason:'', channels:{}, alert:null, condition:c, raw:raw};
+  P.history.push(JSON.parse(JSON.stringify(raw))); if(P.history.length > 40) P.history.shift();
+  if(P.scen === 'drop' && Math.random() < 0.4){ return; }
+  if(P.scen === 'replay' && P.history.length > 5){
+    var old = P.history[P.rpos++ % (P.history.length-1)];
+    ev.raw = old; ev.seq = Math.max(1, P.seq - 10 - (P.rpos % 5)); ev.fresh = 'REPLAY'; ev.status = 'rejected'; ev.reason = 'REPLAY';
+    P.counts.total++; P.counts.rejected++; ev.counts = Object.assign({}, P.counts);
+    ev.alert = {severity:'warning', category:'Rejected: replay packet', channel:null, channel_name:'whole packet', topic:ev.topic, publisher:ev.publisher,
+                obs:null, twin:null, z:null, unit:'', integrity:ev.integrity, stage:'Freshness check',
+                text:'The signature is valid, but the sequence number is not newer than the last accepted packet (REPLAY). Old authentic data is being resent.'};
+    ingest(ev); return;
+  }
+  if(P.scen === 'offset') raw.strain_right += 150000;
+  if(P.scen === 'freeze'){ ['strain_left','strain_right','accel_rms_g'].forEach(function(k){ raw[k] = P.frozen[k] = (P.frozen[k] != null ? P.frozen[k] : raw[k]); }); }
+  var ch = ev.channels;
+  ch.strain_left = zStatus('strain_left', raw.strain_left, tStrain('left', c), TWIN.tolerance.left);
+  ch.accel = zStatus('accel', raw.accel_rms_g, tAccel(c), TWIN.tolerance.accel);
+  ch.strain_right = zStatus('strain_right', raw.strain_right, tStrain('right', c, P.base ? P.base[0] : raw.temperature_c), TWIN.tolerance.right);
+  if(!P.base){
+    P.cal.temp.push(raw.temperature_c);
+    ch.temp = {obs:raw.temperature_c, twin:null, tol:null, z:null, wz:null, status:'calibrating', note:'learning baseline ' + P.cal.temp.length + '/15'};
+    if(P.cal.temp.length >= 15){ var xs = P.cal.temp, m = xs.reduce(function(a,b){return a+b;},0)/xs.length;
+      var sd = Math.sqrt(xs.reduce(function(a,b){return a+(b-m)*(b-m);},0)/(xs.length-1)); P.base = [m, Math.max(sd, 0.15)]; }
+  } else ch.temp = zStatus('temp', raw.temperature_c, P.base[0], P.base[1]);
+  var sus = CH.filter(function(k){ return ch[k] && ch[k].status === 'suspicious'; });
+  CH.forEach(function(k){ P.consec[k] = sus.indexOf(k) >= 0 ? (P.consec[k] || 0) + 1 : 0; });
+  var firing = sus.filter(function(k){ return P.consec[k] >= 2; });
+  ev.status = sus.length ? 'suspicious' : 'normal';
+  P.counts.total++; P.counts[ev.status]++; ev.counts = Object.assign({}, P.counts);
+  if(firing.length){
+    var k0 = firing[0], v = ch[k0], fr = firing.filter(function(k){ return ch[k].frozen; });
+    var cat, sev, why;
+    if(fr.length){ cat = 'Frozen value: possible replayed or stuck sensor'; sev = 'critical'; why = 'The same value repeated with no noise, which a live sensor cannot do. The signature is valid, but the data is not live.'; }
+    else { cat = 'Possible data manipulation'; sev = 'critical'; why = 'The message is cryptographically authentic (HMAC valid) but physically implausible for the current test condition. Crypto checks alone would have accepted it.'; }
+    ev.alert = {severity:sev, category:cat, channel:k0, channel_name:META[k0].name, topic:ev.topic, publisher:ev.publisher, obs:v.obs, twin:v.twin, z:v.z,
+                unit:META[k0].unit, integrity:ev.integrity, stage:'Digital twin comparison', text:why};
+  }
+  ingest(ev);
+}
+function startPreview(){
+  if(P.timer) return;
+  S.mode = 'preview'; S.brokerUp = true; S.brokerName = 'simulated'; S.topic = 'cc32xx/monitor'; S.relay = 'pass';
+  resetData(); syncSelectors(P.cond); S.cond = P.cond; render();
+  P.timer = setInterval(function(){ S.age = 0.3; previewPacket(); }, 1000);
+}
+function stopPreview(){ if(P.timer){ clearInterval(P.timer); P.timer = null; } }
+function previewSetCondition(c){ P.cond = c; P.consec = {}; P.zwin = {}; P.recent = {}; P.frozen = {}; }
+function previewCalibrate(){ P.base = null; P.cal.temp = []; }
+function previewScenario(sc){ P.scen = sc; P.frozen = {}; P.rpos = 0; }
+
+syncSelectors(S.cond);
+render();
+connect();
+})();
+</script>
+</body>
+</html>
