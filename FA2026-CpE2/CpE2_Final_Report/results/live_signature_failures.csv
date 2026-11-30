@@ -1,0 +1,8 @@
+file,rows,signature_failures,failures_while_pass
+session_20261102_103204.csv,0,0,0
+session_20261102_103230.csv,5,0,0
+session_20261102_104717.csv,1169,0,0
+session_20261102_111300.csv,933,134,0
+session_20261102_113646.csv,2318,0,0
+session_20261102_121837.csv,218,0,0
+session_20261102_122316.csv,2582,18,0

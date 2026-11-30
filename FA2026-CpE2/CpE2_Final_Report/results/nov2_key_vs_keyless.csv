@@ -1,0 +1,11 @@
+mode,attacker_re_signs,packets,signature_valid,rejected,accepted
+offset,yes,67,67,0,67
+scale,yes,29,29,0,29
+fault,yes,61,61,0,61
+freeze,yes,33,33,0,33
+freshreplay,yes,38,38,0,38
+tamper,no,38,20,18,20
+replay,no,31,31,31,0
+delay,no,31,31,0,31
+burst,no,37,37,0,37
+drop,no,28,28,0,28

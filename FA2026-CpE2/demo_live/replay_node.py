@@ -46,7 +46,7 @@ data = {}                         # run id -> arrays, loaded on first use
 
 def load(run_id):
     if run_id not in data:
-        d = pd.read_csv(runs[run_id]["path"])
+        d = pd.read_csv(os.path.join(os.path.dirname(HERE), runs[run_id]["path"]))   # relative to the folder above demo_live
         data[run_id] = {k: d[c].to_numpy(float) for k, c in (("t", "time_s"), ("ax", "accel_x_g"), ("ay", "accel_y_g"), ("az", "accel_z_g"),
                                                               ("t1", "temp_left_C"), ("t2", "temp_center_C"), ("t3", "temp_right_C"),
                                                               ("left", "loadcell_left_raw"), ("right", "loadcell_right_raw"))}

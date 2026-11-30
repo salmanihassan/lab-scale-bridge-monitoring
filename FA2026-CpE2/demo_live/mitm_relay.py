@@ -164,7 +164,7 @@ def handle_dt(cl, payload, m):
         obj = json.loads(payload)
     except ValueError:
         obj = None
-    if not isinstance(obj, dict) or obj.get("schema") != dtbatch.SCHEMA:
+    if not isinstance(obj, dict) or obj.get("schema") not in (dtbatch.SCHEMA, "dt-batch/1.2"):
         cl.publish(common.TOPIC_MONITOR, payload, qos=0)
         return
     if m == "replay" and dt_history:

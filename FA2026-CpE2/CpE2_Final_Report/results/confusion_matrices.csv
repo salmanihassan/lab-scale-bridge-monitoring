@@ -1,0 +1,17 @@
+detector,threshold,W,TP,FN,FP,TN,recall,false_alarm_rate
+Isolation Forest,tuned for 2% false alarms,10,700,965,9,102,0.42042042042042044,0.08108108108108109
+Autoencoder,tuned for 2% false alarms,10,1024,641,3,108,0.615015015015015,0.02702702702702703
+Window z (Week 4),tuned for 2% false alarms,10,1087,578,2,109,0.6528528528528529,0.018018018018018018
+Shallow MLP (residual inputs),tuned for 2% false alarms,10,1086,579,10,101,0.6522522522522523,0.09009009009009009
+Isolation Forest,tuned for 2% false alarms,30,293,1072,0,91,0.21465201465201464,0.0
+Autoencoder,tuned for 2% false alarms,30,987,378,0,91,0.7230769230769231,0.0
+Window z (Week 4),tuned for 2% false alarms,30,1088,277,11,80,0.7970695970695971,0.12087912087912088
+Shallow MLP (residual inputs),tuned for 2% false alarms,30,956,409,14,77,0.7003663003663003,0.15384615384615385
+Isolation Forest,tuned for 2% false alarms,50,102,963,0,71,0.09577464788732394,0.0
+Autoencoder,tuned for 2% false alarms,50,921,144,0,71,0.8647887323943662,0.0
+Window z (Week 4),tuned for 2% false alarms,50,962,103,10,61,0.9032863849765258,0.14084507042253522
+Shallow MLP (residual inputs),tuned for 2% false alarms,50,843,222,10,61,0.7915492957746478,0.14084507042253522
+Selected window rule,advisory (budget based),10,820,845,0,111,0.4924924924924925,0.0
+Selected window rule,alarm (budget based),10,681,984,0,111,0.409009009009009,0.0
+Selected window rule,advisory (budget based),50,688,377,0,71,0.6460093896713615,0.0
+Selected window rule,alarm (budget based),50,663,402,0,71,0.6225352112676056,0.0

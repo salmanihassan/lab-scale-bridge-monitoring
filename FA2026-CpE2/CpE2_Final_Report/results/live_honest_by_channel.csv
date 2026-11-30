@@ -1,0 +1,5 @@
+channel,packets,single_packet_over_3.2,window_over_4.6,median_z,p99_abs_z
+Load cell L,1020,0,0,-0.05,0.11
+Load cell R,1020,0,0,-0.06,0.29
+Accelerometer,1020,86,188,-0.37,27.12
+Temperature,1020,0,156,-0.49,2.83

@@ -14,7 +14,7 @@ import sys
 import warnings
 
 warnings.filterwarnings("ignore")
-RESEARCH = os.path.expanduser("~/Documents/Research")
+RESEARCH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the folder that holds demo_live and the weekly scripts
 sys.path.insert(0, RESEARCH)
 os.chdir(RESEARCH)
 
@@ -42,7 +42,7 @@ for tid in pick:
     load, pos, pwm = float(r.load_kg), str(r.position_code), int(r.vibration_pwm)
     where = "no load" if load == 0 else f"{load:g} kg at {POS.get(pos, pos)}"
     label = f"{DAY.get(r.session, r.session)} {tid}: {where}, motor " + ("off" if pwm == 0 else f"on (PWM {pwm})")
-    out.append({"id": tid, "label": label, "path": files[0], "condition": {"load_kg": load, "position": "PC" if load == 0 else pos, "pwm": pwm}})
+    out.append({"id": tid, "label": label, "path": os.path.relpath(files[0], RESEARCH), "condition": {"load_kg": load, "position": "PC" if load == 0 else pos, "pwm": pwm}})
     print(label)
 json.dump(out, open(os.path.join(HERE, "replay_runs.json"), "w"), indent=1)
 print("wrote", len(out), "runs")

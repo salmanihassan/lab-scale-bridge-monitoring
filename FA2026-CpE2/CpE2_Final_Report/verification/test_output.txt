@@ -1,0 +1,119 @@
+Sun Nov 29 10:31:33 EST 2026
+Python 3.14.6
+== test_dt_unit.py
+1. the packet format and the signature
+  [PASS] a signed batch is about 3.6 KB like the firmware's (3266 B)
+  [PASS] verifies with the right key 
+  [PASS] the signature covers every byte before the closing brace 
+  [PASS] changing one field is caught 
+  [PASS] changing one sample is caught 
+  [PASS] unsigned payload 
+  [PASS] unknown key id 
+  [PASS] a key registered to another device is refused 
+  [PASS] wrong key bytes 
+  [PASS] missing field is malformed 
+  [PASS] array length must equal n 
+2. reduction of a batch to what the twin compares
+  [PASS] load cells are the median of the samples 
+  [PASS] accelerometer is the dynamic RMS with gravity removed (0.005)
+  [PASS] three temperature probes, right-cell probe used by the twin 
+  [PASS] a load cell with no valid sample is left out 
+  [PASS] a failed probe is null, not zero 
+3. monitor: honest stream, freshness, boots
+  [PASS] honest batches are accepted and normal {'normal'}
+  [PASS] integrity says HMAC valid 
+  [PASS] the dashboard gets the three probe temperatures 
+  [PASS] no humidity channel (the firmware has none) 
+  [PASS] the same batch twice is a duplicate 
+  [PASS] an older batch of the same boot is a replay 
+  [PASS] the stream continues after those rejections ACCEPTED
+  [PASS] a skipped batch is a gap, still accepted 
+  [PASS] a new boot id with seq 0 is a reboot REBOOT_RESET
+  [PASS] the replaced boot is refused for good STALE_BOOT
+  [PASS] the new boot carries on 
+4. junk and forgeries on the monitor topic
+  [PASS] every junk packet is rejected ['AES decrypt failed', 'Unsigned or malformed', 'HMAC invalid (bad_mac)', 'Unknown key id', 'HMAC valid']
+  [PASS] junk packets raise an alert naming the layer 
+  [PASS] junk cannot reset freshness, boots or baselines ACCEPTED
+  [PASS] a validly signed packet in the other format is refused, not switched to FORMAT_LOCKED
+5. three temperature probes
+  [PASS] the baseline is learned for the right-cell probe 
+  [PASS] a spoof on one end probe is caught Possible data manipulation
+  [PASS] the alert names the probe Temperature (probe 1 of 3)
+  [PASS] a probe that goes silent is flagged as missing data Sensor data missing
+  [PASS] a load cell with no valid samples is flagged as missing data Sensor data missing
+6. data sources
+  [PASS] recorded-run packets are ignored while the live board is selected 
+  [PASS] live packets are ignored while a recorded run is selected 
+  [PASS] recorded packets verify with their own key 
+7. the load cells really are compared with the twin
+  [PASS] 0.5 kg at the left end matches the twin {'normal'}
+  [PASS] a batch that says 1.0 kg while 0.5 kg is selected is flagged 
+
+41/41 checks passed
+== test_pipeline.py
+connected; twin tolerance: {'left': 14316.3865, 'right': 35238.4412, 'accel': 0.002}
+1. honest network, nothing placed on the bridge
+  [PASS] packets flow (16 in 4 s)
+  [PASS] all verified and normal {'normal': 16}
+  [PASS] signature valid on every packet 
+  [PASS] the board's three temperature probes arrive 
+  [PASS] twin agrees with the rig (max |z| under 3) (max 1.57)
+1b. zeroing: today's empty-bridge zero sits 18k / 45k counts from the twin's
+  [PASS] zero measured Zeroed from 13 packets. Offset vs twin: left +18,412, right +40,851 counts. Tolerance now excludes the day-to-day zero shift. Next: place the 0.5 kg mass and run the known-mass check.
+  [PASS] load-cell z drops after zeroing (mean |z| 1.24 -> 0.19)
+  [PASS] still all normal {'normal': 12}
+  [PASS] zeroing refused while a weight is on Zeroing needs an empty bridge: remove the weight and set the load to None first.
+2. relay adds +150,000 counts to the right load cell and re-signs it
+  [PASS] flagged as suspicious (16/16)
+  [PASS] signature still valid (crypto alone would accept it) 
+  [PASS] alert names the right cell strain_right
+  [PASS] alert calls it manipulation Possible data manipulation
+3. relay goes back to honest
+  [PASS] returns to normal {'normal': 8}
+4. relay replays old authentic packets
+  [PASS] replayed packets rejected (11/11)
+  [PASS] rejected as replay, signature itself valid 
+5. relay freezes the sensor values
+  [PASS] frozen value detected Frozen value: possible replayed or stuck sensor
+5a. a malformed control message must not take the relay down
+  [PASS] relay still forwarding after bad control messages {'normal': 10}
+5b. relay flips a character of every packet in transit
+  [PASS] tampered packets rejected (11/11)
+  [PASS] encryption / tag layer named {'Encryption / tag'}
+  [PASS] honest again after tampering {'normal': 6}
+5c. relay replays old values under a fresh sequence number and timestamp
+  [PASS] fresh-header replay caught by payload history {'Payload history'}
+  [PASS] the freshness check alone did not stop it 
+5d. relay holds every packet back 1.5 s, then releases a batch
+  [PASS] delay caught by arrival timing {'Arrival timing'}
+  [PASS] signature and freshness still fine under delay 
+  [PASS] held packets flushed in order, nothing rejected as replay {'normal': 21}
+5e. relay holds a burst of packets for 3 s
+  [PASS] burst delay caught by arrival timing {'Arrival timing'}
+5f. a load-cell lead comes loose, then the network starts losing packets
+  [PASS] sensor fault called likely Sensor fault likely
+  [PASS] packet loss named, cause undetermined Packet loss: cause undetermined
+6. operator places 0.5 kg at the centre and tells the dashboard
+  [PASS] twin follows the new condition {'normal': 11}
+  [PASS] known-mass check reads the 0.5 kg mass Twin reads 0.501 kg for the 0.5 kg mass (error +0.001 kg). The twin agrees with the mass, so the reference is good for this session.
+  [PASS] expected left load cell moved to the 0.5 kg level (expected 572,825)
+6b. calibration attack: relay scales load cell R by 1.5 while 0.5 kg is on the bridge
+  [PASS] scale error flagged by the twin (15/15) {'Digital twin residual'}
+6d. Plan B: switch to a recorded ME-2 run, then back to the live board
+  [PASS] recorded packets arrive under REPLAY_NODE (18 packets)
+  [PASS] no live-board packets leak into the recorded view 
+  [PASS] recorded run says what load it carries 
+  [PASS] the twin agrees with the real ME-2 run (0.5 s windows: acceleration is the noisy channel) (10/10 normal)
+  [PASS] attack on the recorded stream is caught {'suspicious': 8}
+  [PASS] back on the live board 
+  [PASS] live condition restored {'load_kg': 0.5, 'position': 'PC', 'pwm': 0}
+7. forged and corrupt packets injected straight onto the monitor topic
+  [PASS] dt-batch: altered batch rejected 
+  [PASS] dt-batch: unknown key id rejected 
+  [PASS] dt-batch: unsigned batch rejected 
+  [PASS] the live stream was not disturbed by them 
+  [PASS] bad signature rejected 
+  [PASS] corrupt ciphertext rejected 
+
+46/46 checks passed

@@ -1,0 +1,79 @@
+date      2026-11-30 11:03:45
+system    macOS-26.5.2-arm64-arm-64bit-Mach-O
+python    3.14.6
+package   numpy 2.5.3
+package   pandas 3.0.5
+package   matplotlib 3.11.2
+package   scikit-learn 1.9.1
+package   scipy 1.18.1
+package   paho-mqtt 2.1.0
+package   aiohttp 3.14.5
+package   pycryptodome 4.2.0
+
+inputs copied (sha256, first 12 characters):
+  011b94a15abd  Week3_FeatureExtractor.py
+  65d7f9f5e1a3  Week9_Survivability.py
+  ce4e4a44a1af  demo_live/common.py
+  a7a1fef858ab  demo_live/dtbatch.py
+  2607d270a836  demo_live/live_server.py
+  5ac12f51eb7e  demo_live/twin.py
+  a5151ce7f05c  demo_live/twin_v2_export.json
+  ef6e1c9c4b08  CpE2_Final_Report/scripts/report_analysis.py
+  9c35809b2bd0  CpE2_Final_Report/scripts/make_diagrams.py
+  029a450ae6c6  demo_live/logs/session_20261102_103204.csv
+  58a1b82f5e18  demo_live/logs/session_20261102_103230.csv
+  6a65cd9a3b7b  demo_live/logs/session_20261102_104717.csv
+  e3b0c44298fc  demo_live/logs/session_20261102_111124.csv
+  d6e8af4ffb6a  demo_live/logs/session_20261102_111300.csv
+  a0177745b6a6  demo_live/logs/session_20261102_113646.csv
+  2aecaaa2b8b8  demo_live/logs/session_20261102_121837.csv
+  1185876763d6  demo_live/logs/session_20261102_122316.csv
+  aa6f15d098ae  CpE2_Final_Report/scripts/combined_analysis.py
+  b546661a6aa9  demo_live/logs/session_20261105_112602.csv
+  0d1bb9a3a9e6  results/Week6_Comparison.csv
+  556a31962215  results/Week8_PerSensor_Breakdown.csv
+  3761de14a951  results/Week8_summary.json
+  1841d0655ece  Week5_UnsupervisedModels.py
+  8edd35f84109  Week6_NeuralModels.py
+  833ea423b9f3  models/week5_autoencoder_W10.joblib
+  ee18305b9cf0  models/week5_autoencoder_W30.joblib
+  540b97573aee  models/week5_autoencoder_W50.joblib
+  90244f80a0b7  models/week5_iforest_W10.joblib
+  7bf696788b10  models/week5_iforest_W30.joblib
+  c843526ab7f6  models/week5_iforest_W50.joblib
+  398f27b97577  models/week6_mlp_W10.joblib
+  6eda75970a10  models/week6_mlp_W30.joblib
+  09936aeb6f00  models/week6_mlp_W50.joblib
+  + ME-2 cleaned_data folder (249 CSV files)
+
+run       report_analysis.py: exit 0, 1.6 s
+
+run       make_diagrams.py: exit 0, 0.3 s
+
+run       combined_analysis.py: exit 0, 2.6 s
+
+run       Week9_Survivability.py: exit 0, 1.6 s
+
+comparison with the reference results:
+  PASS  arrival_offset.csv  (3 rows) 
+  PASS  confusion_matrices.csv  (16 rows) 
+  PASS  live_attack_segments.csv  (11 rows) 
+  PASS  live_honest_by_channel.csv  (4 rows) 
+  PASS  live_signature_failures.csv  (7 rows) 
+  PASS  nov2_key_vs_keyless.csv  (10 rows) 
+  PASS  twin_heldout_metrics.csv  (4 rows) 
+  PASS  twin_heldout_runs.csv  (112 rows) 
+  PASS  twin_insample_metrics.csv  (3 rows) 
+  PASS  twin_temperature_correction.csv  (12 rows) 
+  PASS  Week9_Survivability_Scenarios.csv  (13 rows) 
+  PASS  Week9_Survivability_DetectionSweep.csv  (6 rows) 
+
+figures regenerated:
+   report_architecture.png
+   report_live_run.png
+   report_monitor_flow.png
+   report_temperature_correction.png
+   report_twin_heldout.png
+   Week9_Coverage_Timelines.png
+
+RESULT: all compared CSVs match

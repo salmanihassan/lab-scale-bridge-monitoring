@@ -1,0 +1,10 @@
+__pycache__/
+.DS_Store
+.ipynb_checkpoints/
+cpe2_env/
+lab-scale-bridge-monitoring
+Fall_CpE1_W04_StaticSpoofing.csv
+Fall_CpE2_LabeledDataset_Week11_FaultInjection.csv
+secrets/
+keys.json
+dt_test_keys.json

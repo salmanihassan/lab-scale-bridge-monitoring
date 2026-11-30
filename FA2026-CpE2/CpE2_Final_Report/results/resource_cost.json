@@ -1,0 +1,54 @@
+{
+ "computer": "macOS-26.5.2-arm64-arm-64bit-Mach-O",
+ "batch_bytes": 3261,
+ "monitor_batches": 600,
+ "monitor_ms_median": 0.07622950943186879,
+ "monitor_ms_p99": 0.11365540238330138,
+ "models": [
+  {
+   "file": "week5_autoencoder_W10.joblib",
+   "kilobytes": 20.0,
+   "ms_per_window_median": 0.05308300023898482
+  },
+  {
+   "file": "week5_autoencoder_W30.joblib",
+   "kilobytes": 22.6,
+   "ms_per_window_median": 0.05316702299751341
+  },
+  {
+   "file": "week5_autoencoder_W50.joblib",
+   "kilobytes": 23.2,
+   "ms_per_window_median": 0.05225000495556742
+  },
+  {
+   "file": "week5_iforest_W10.joblib",
+   "kilobytes": 3573.8,
+   "ms_per_window_median": 4.870124990702607
+  },
+  {
+   "file": "week5_iforest_W30.joblib",
+   "kilobytes": 3567.9,
+   "ms_per_window_median": 5.12329199409578
+  },
+  {
+   "file": "week5_iforest_W50.joblib",
+   "kilobytes": 3556.1,
+   "ms_per_window_median": 4.8596460110275075
+  },
+  {
+   "file": "week6_mlp_W10.joblib",
+   "kilobytes": 10.5,
+   "ms_per_window_median": 0.049270514864474535
+  },
+  {
+   "file": "week6_mlp_W30.joblib",
+   "kilobytes": 16.6,
+   "ms_per_window_median": 0.05027050792705268
+  },
+  {
+   "file": "week6_mlp_W50.joblib",
+   "kilobytes": 16.0,
+   "ms_per_window_median": 0.04868749238085002
+  }
+ ]
+}

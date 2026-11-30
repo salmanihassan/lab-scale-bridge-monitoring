@@ -10,7 +10,7 @@ import sys
 import warnings
 
 warnings.filterwarnings("ignore")
-RESEARCH = os.path.expanduser("~/Documents/Research")
+RESEARCH = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # the folder that holds demo_live and the weekly scripts
 sys.path.insert(0, RESEARCH)
 os.chdir(RESEARCH)
 

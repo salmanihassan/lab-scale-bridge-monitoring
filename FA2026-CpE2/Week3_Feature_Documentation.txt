@@ -1,0 +1,97 @@
+Week 3 Feature Documentation
+Fall CpE-2 - Anomaly Detection for CC3220SF Vibration Test Rig
+Reissued: 2026-10-11 (digital twin refit on the ME-2 redo data)
+
+DIGITAL TWIN (DigitalTwinV2, Week3_FeatureExtractor.py)
+----------------------------------------------------------------
+Source: lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/ME2_master_features.csv
+Fit on 110 baseline runs from sessions 9/18 (load variation, vibration variation,
+frequency) and 9/25 (load + vibration). Left out: the scrapped 9/4 rows, QC failures, wind / impact /
+thermal-transient runs, session 9/11 (different zero, used as a check), and runs whose reading does not
+match their load label and no other level (T0103; see flag_inconsistent_runs), and one extreme run (T0182, see
+EXCLUDED_RUNS: right cell 3% below its replicates, most likely not settled). T0230, filed as 0.5 kg,
+reads like 1.0 kg at PC and was relabeled to 1.0 kg, as ME advised (relabel_runs).
+
+expected(load_kg, position, pwm, temp=None) -> expected left-cell and right-cell median (counts) and
+    dynamic acceleration RMS (g).
+    Strain: per cell and per position (PL / PC / PR), piecewise-linear through the tested load levels
+    0, 0.25, 0.5, 1.0 kg. Load is a level lookup because the response is not a straight line in the
+    labeled kg. Loads above 1 kg are clipped to the 1 kg level. No motor term: motor on versus off
+    moves the cells 0.1-2% within a session. The sum of the two cells is NOT constant across positions.
+    Acceleration: mean dynamic z-axis RMS by (position, PWM level); it depends on position
+    (PC about 0.003 g, PL 0.006-0.007 g, PR 0.004-0.005 g) consistently in 9/18 and 9/25.
+tolerance: left cell 14,316 counts, right cell 35,238 counts (RMS difference between
+    sessions 9/18 and 9/25 over 6 position-load conditions);
+    acceleration 0.0020 g (leave-one-run-out std).
+
+Not in the twin:
+    frequency - dominant_frequency_z_Hz is empty in the master, and an FFT of the per-run files tracks
+        the commanded frequency in only part of the runs. ME is re-uploading the frequency sweeps; no
+        frequency residual is produced until then.
+    temperature - a provisional right-cell correction is applied (see Known limits); no other
+        temperature term, and none for the left cell (no consistent slope).
+    loads other than 0.25 / 0.5 / 1.0 kg and positions other than PL / PC / PR.
+
+Known limits of this fit:
+    - Tolerance rests on two sessions and 6 conditions; treat it as a rough scale.
+    - Temperature (provisional): the right cell drifts with temperature. ME's thermal-transient runs give
+      6,052 counts per C against the right-side sensor, and the twin applies that to the right cell
+      relative to the fit runs' median of 22.8 C (left cell: no consistent slope, no
+      correction). On 10/9 the beam read about 7 C warmer and the right cell 70-85k higher; the correction
+      takes those runs from about 2.2 tolerances high to about 1.0. The rest is unexplained (cabling is one
+      candidate; ME has been asked). The coefficient comes from the transient runs, not from 10/9. Build
+      the twin without temp_coef to switch the correction off.
+    - Motor-on and motor-off data come from different sessions except at 0.25 kg in 9/25, so the
+      motor effect is only checked there.
+    - ME confirmed the plates are exactly 0.25 / 0.5 / 1.0 kg. The 0, 0.5 and 1.0 kg readings agree with
+      each other (a line through 0.5 and 1.0 kg lands within about 2-6% of the no-load reading), but the
+      0.25 kg level reads like 0.12-0.15 kg. The cause is not known; load stays a level lookup.
+    - ME confirmed 9/18, 9/25 and 10/9 are the corrected data; 9/11 is not, which matches it sitting on a
+      different zero.
+
+TIMING FEATURES (available now, from Spring CpE-1 dataset: 440 packets)
+----------------------------------------------------------------
+inter_arrival_time : timestamp_ms.diff()
+time_jitter        : abs(inter_arrival_time - 3000ms nominal interval)
+seq_gap            : seq_num.diff() (detects dropped packets)
+time_consistency   : rolling(5) std of inter_arrival_time
+packet_missing     : 1 if seq_num or timestamp_ms is absent (DROPPED/MALFORMED)
+
+RESIDUAL FEATURES (computed on ME-2 runs)
+----------------------------------------------------------------
+extract_residual_features() returns, for each run, (measured - twin expected) and the tolerance-
+normalized z-score for the left cell, the right cell and acceleration:
+strain_left_residual, strain_left_z, strain_right_residual, strain_right_z, accel_residual, accel_z.
+Week3_Residual_Features.csv has 198 runs with a `role` column: fit (110), setup_check
+(80, session 9/11), flagged, event.
+
+Healthy-run flag rate on the 110 fit runs (in-sample; strain either cell / accel / any):
+  2 sigma: 0.0% / 4.5% / 4.5%
+  3 sigma: 0.0% / 1.8% / 1.8%
+Session 9/11, on a different zero, flags 100% of its 80 runs on strain at 3 sigma.
+
+On the Spring CpE-1 dataset the function returns all-NaN: those packets carry only SEQ/TS/DUTY, no
+physical sensor telemetry. It will run on attack data once Fall CpE-1 delivers packets with real
+sensor fields.
+
+NORMALIZATION ACROSS SENSORS AND CONDITIONS
+----------------------------------------------------------------
+Twin z-score = (measured - expected) / tolerance. The expected value is conditioned on position,
+load level and PWM (condition normalization) and the tolerance puts strain (counts) and acceleration (g)
+on one scale (sensor normalization). Notebook Section 4 shows the scale and bias checks.
+
+TIMING-FEATURE NORMALIZATION
+----------------------------------------------------------------
+sklearn.preprocessing.RobustScaler (median/IQR-based) applied to the 5 timing features. NOTE: on the
+Spring dataset all non-missing timing values are constant (3000 ms, 0 jitter, gap 1), so 4 of 5
+features have zero variance and the only informative one is packet_missing. Timing can detect at
+most 70/151 attacks (~46% recall); CORRUPTED and NOISE_INJECTED are invisible to it.
+
+OUTPUT FILES
+----------------------------------------------------------------
+Week3_Timing_Features.csv       - raw timing features, all 440 packets
+Week3_Normalized_Features.csv   - RobustScaler-normalized timing features
+Week3_FeatureExtractor.py       - DigitalTwinInterface (9/4 data, kept for Week 4), DigitalTwinV2,
+                                  FeatureExtractor, FeatureExtractorV2
+Week3_Residual_Features.csv     - twin residuals and z-scores, 198 ME-2 runs
+Week3_Feature_Documentation.txt - this file

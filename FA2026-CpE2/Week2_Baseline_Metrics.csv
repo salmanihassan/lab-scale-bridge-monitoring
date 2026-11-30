@@ -1,0 +1,7 @@
+Metric,Value,Target,Status
+Accuracy,100.0%,≥95%,✅
+Precision,100.0%,N/A,N/A
+Recall,100.0%,≥95%,✅
+F1-Score,100.0%,N/A,N/A
+False Alarm Rate,0.0%,<2%,✅
+Coverage,100.0%,≥80%,✅

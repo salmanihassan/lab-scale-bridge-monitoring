@@ -122,7 +122,7 @@ def validate(d):
     """Raise ValueError with a readable reason if d does not match dt-batch/1.1 (same rules as the CpE-1 receiver)."""
     if not isinstance(d, dict):
         raise ValueError("not a JSON object")
-    if d.get("schema") != SCHEMA:
+    if d.get("schema") not in (SCHEMA, "dt-batch/1.2"):
         raise ValueError(f"schema is {d.get('schema')!r}")
     for key in ("kid", "device_id", "boot_id", "seq", "t0_ms", "n", "accel_lsb_g", "l1_new", "l2_new", "temp_c", "diag", "mac"):
         if key not in d:

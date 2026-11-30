@@ -1,0 +1,4 @@
+window,packets,median_ms,p95_ms,p99_ms,max_ms
+2 Nov first contact,292,14,196,422,1131
+2 Nov honest window,1020,78,321,659,1520
+5 Nov before first attack,768,65,380,888,4910

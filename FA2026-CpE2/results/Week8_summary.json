@@ -1,0 +1,164 @@
+{
+ "examples": {
+  "temperature +0.8 C, W=10": "ADVISORY (last 10 packets, about 3 s): temperature averaged 25.79 \u00b0C against an expected 24.95 (normal scatter 0.51), which is +5.2 sigma; humidity averaged 46.89 %RH against an expected 47.39 (normal scatter 1.51), which is -1.0 sigma. The temperature sensor drives the flag; the threshold for advisory is 4.6 sigma.",
+  "temperature +0.8 C, W=50": "ALARM (last 50 packets, about 13 s): temperature averaged 25.45 \u00b0C against an expected 24.95 (normal scatter 0.51), which is +7.0 sigma; humidity averaged 47.43 %RH against an expected 47.39 (normal scatter 1.51), which is +0.2 sigma. The temperature sensor drives the flag; the threshold for alarm is 5.5 sigma.",
+  "humidity -5 %RH, W=10": "ALARM (last 10 packets, about 3 s): temperature averaged 24.94 \u00b0C against an expected 24.95 (normal scatter 0.51), which is +0.0 sigma; humidity averaged 42.97 %RH against an expected 47.39 (normal scatter 1.51), which is -9.2 sigma. The humidity sensor drives the flag; the threshold for alarm is 5.3 sigma.",
+  "humidity -5 %RH, W=50": "ALARM (last 50 packets, about 13 s): temperature averaged 24.98 \u00b0C against an expected 24.95 (normal scatter 0.51), which is +0.4 sigma; humidity averaged 45.43 %RH against an expected 47.39 (normal scatter 1.51), which is -9.1 sigma. The humidity sensor drives the flag; the threshold for alarm is 5.5 sigma.",
+  "clean, W=50": "NORMAL (last 50 packets, about 13 s): temperature averaged 25.03 \u00b0C against an expected 24.95 (normal scatter 0.51), which is +1.1 sigma; humidity averaged 47.45 %RH against an expected 47.39 (normal scatter 1.51), which is +0.3 sigma. Both sensors are inside their normal range."
+ },
+ "clean_false_alarms": 0,
+ "clean_windows": 182,
+ "thresholds": {
+  "10": {
+   "advisory": 4.6,
+   "alarm": 5.29
+  },
+  "50": {
+   "advisory": 4.64,
+   "alarm": 5.46
+  }
+ },
+ "seconds_per_decision": {
+  "10": 2.6,
+  "50": 12.9
+ },
+ "driver_correct_min": 1.0,
+ "perm": {
+  "10-mean_t": 0.189,
+  "10-mean_h": 0.231,
+  "10-std_t": 0.0,
+  "10-std_h": 0.001,
+  "50-mean_t": 0.353,
+  "50-mean_h": 0.26,
+  "50-std_t": -0.001,
+  "50-std_h": 0.0
+ },
+ "share_beyond_3": {
+  "event": {
+   "runs": 6,
+   "strain_left_z": 0.0,
+   "strain_right_z": 0.0,
+   "accel_z_plot": 83.0
+  },
+  "excluded": {
+   "runs": 1,
+   "strain_left_z": 0.0,
+   "strain_right_z": 0.0,
+   "accel_z_plot": 0.0
+  },
+  "fit": {
+   "runs": 110,
+   "strain_left_z": 0.0,
+   "strain_right_z": 0.0,
+   "accel_z_plot": 2.0
+  },
+  "flagged": {
+   "runs": 1,
+   "strain_left_z": 100.0,
+   "strain_right_z": 100.0,
+   "accel_z_plot": 0.0
+  },
+  "setup_check": {
+   "runs": 80,
+   "strain_left_z": 100.0,
+   "strain_right_z": 90.0,
+   "accel_z_plot": 1.0
+  }
+ },
+ "events": [
+  {
+   "test_id": "T0253",
+   "test_condition": "WIND",
+   "vibration_pwm": 192.0,
+   "accel_x_baseline": 1.6,
+   "strain_left_z": 0.61,
+   "strain_right_z": 0.99,
+   "accel_z_plot": -3.41,
+   "accel_fallback": false
+  },
+  {
+   "test_id": "T0254",
+   "test_condition": "WIND",
+   "vibration_pwm": 192.0,
+   "accel_x_baseline": 3.0,
+   "strain_left_z": 0.76,
+   "strain_right_z": 1.18,
+   "accel_z_plot": -0.17,
+   "accel_fallback": false
+  },
+  {
+   "test_id": "T0255",
+   "test_condition": "IMPACT",
+   "vibration_pwm": 0.0,
+   "accel_x_baseline": 2.5,
+   "strain_left_z": 0.7,
+   "strain_right_z": 1.15,
+   "accel_z_plot": 3.56,
+   "accel_fallback": true
+  },
+  {
+   "test_id": "T0256",
+   "test_condition": "WIND",
+   "vibration_pwm": 0.0,
+   "accel_x_baseline": 28.1,
+   "strain_left_z": 0.39,
+   "strain_right_z": 0.96,
+   "accel_z_plot": 63.96,
+   "accel_fallback": true
+  },
+  {
+   "test_id": "T0257",
+   "test_condition": "IMPACT",
+   "vibration_pwm": 0.0,
+   "accel_x_baseline": 17.4,
+   "strain_left_z": 0.36,
+   "strain_right_z": 0.99,
+   "accel_z_plot": 38.83,
+   "accel_fallback": true
+  },
+  {
+   "test_id": "T0258",
+   "test_condition": "IMPACT",
+   "vibration_pwm": 0.0,
+   "accel_x_baseline": 25.9,
+   "strain_left_z": 0.36,
+   "strain_right_z": 1.02,
+   "accel_z_plot": 58.82,
+   "accel_fallback": true
+  }
+ ],
+ "detected_w50_adv": {
+  "constant offset, humidity +2.0 %RH": 1.0,
+  "constant offset, humidity -5.0 %RH": 1.0,
+  "constant offset, humidity +12.0 %RH": 1.0,
+  "constant offset, temperature +0.1 \u00b0C": 0.0,
+  "constant offset, temperature -0.3 \u00b0C": 0.0,
+  "constant offset, temperature +0.8 \u00b0C": 1.0,
+  "gain error, humidity +2.1 %RH": 1.0,
+  "gain error, humidity -4.7 %RH": 1.0,
+  "gain error, humidity +11.9 %RH": 1.0,
+  "gain error, temperature +0.1 \u00b0C": 0.0,
+  "gain error, temperature -0.3 \u00b0C": 0.0,
+  "gain error, temperature +0.8 \u00b0C": 1.0,
+  "calibration shift, temperature +0.1 \u00b0C": 0.0,
+  "calibration shift, temperature +0.3 \u00b0C": 0.69,
+  "calibration shift, temperature +0.8 \u00b0C": 1.0
+ },
+ "detected_w10_adv": {
+  "constant offset, humidity +2.0 %RH": 0.36,
+  "constant offset, humidity -5.0 %RH": 1.0,
+  "constant offset, humidity +12.0 %RH": 1.0,
+  "constant offset, temperature +0.1 \u00b0C": 0.0,
+  "constant offset, temperature -0.3 \u00b0C": 0.0,
+  "constant offset, temperature +0.8 \u00b0C": 0.86,
+  "gain error, humidity +2.1 %RH": 0.42,
+  "gain error, humidity -4.7 %RH": 1.0,
+  "gain error, humidity +11.9 %RH": 1.0,
+  "gain error, temperature +0.1 \u00b0C": 0.0,
+  "gain error, temperature -0.3 \u00b0C": 0.0,
+  "gain error, temperature +0.8 \u00b0C": 0.86,
+  "calibration shift, temperature +0.1 \u00b0C": 0.0,
+  "calibration shift, temperature +0.3 \u00b0C": 0.01,
+  "calibration shift, temperature +0.8 \u00b0C": 0.86
+ }
+}

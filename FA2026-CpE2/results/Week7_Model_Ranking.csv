@@ -1,0 +1,5 @@
+model,"AUC, W=10","AUC, W=30","AUC, W=50",uses attack labels,mean AUC
+Window z (Week 4),0.863,0.915,0.979,No,0.919
+Autoencoder,0.836,0.914,0.962,No,0.904
+Shallow MLP (residual inputs),0.829,0.906,0.94,Yes,0.892
+Isolation Forest,0.801,0.839,0.735,No,0.792

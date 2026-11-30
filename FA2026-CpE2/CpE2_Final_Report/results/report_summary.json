@@ -1,0 +1,39 @@
+{
+ "temp_coef_right_counts_per_C": 6051.549953458194,
+ "thermal_runs": [
+  {
+   "run": "THERMAL_01_PART1",
+   "samples": 15970,
+   "slope_right": 5697.334088079532,
+   "corr_right": 0.5950605377155953,
+   "temp_range_right": "24.7-32.7"
+  },
+  {
+   "run": "THERMAL_01_PART2",
+   "samples": 22478,
+   "slope_right": 6405.765818836857,
+   "corr_right": 0.9946201072364409,
+   "temp_range_right": "25.4-27.1"
+  }
+ ],
+ "honest_window": {
+  "packets": 1020,
+  "hmac_valid": 1020,
+  "accepted": 1020,
+  "rows_with_any_alert": 298,
+  "twin_layer_rows": 182,
+  "baseline_layer_rows": 113,
+  "arrival_layer_rows": 3,
+  "temp_start_C": 26.19,
+  "temp_end_C": 23.94
+ },
+ "first_contact": {
+  "packets": 292,
+  "normal": 291,
+  "rows_with_any_alert": 0,
+  "missing_sequence_numbers": 0,
+  "interval_median_s": 1.0,
+  "interval_p95_s": 1.158,
+  "interval_max_s": 2.131
+ }
+}

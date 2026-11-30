@@ -2,7 +2,7 @@
  {
   "id": "T0170",
   "label": "9/18 T0170: 0.5 kg at center, motor off",
-  "path": "/Users/dimi3/Documents/Research/lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/918 load variation/T0170_L02_PC_V00_TEMP01_clean.csv",
+  "path": "lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/918 load variation/T0170_L02_PC_V00_TEMP01_clean.csv",
   "condition": {
    "load_kg": 0.5,
    "position": "PC",
@@ -12,7 +12,7 @@
  {
   "id": "T0173",
   "label": "9/18 T0173: 0.5 kg at right, motor off",
-  "path": "/Users/dimi3/Documents/Research/lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/918 load variation/T0173_L02_PR_V00_TEMP01_clean.csv",
+  "path": "lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/918 load variation/T0173_L02_PR_V00_TEMP01_clean.csv",
   "condition": {
    "load_kg": 0.5,
    "position": "PR",
@@ -22,7 +22,7 @@
  {
   "id": "T0188",
   "label": "9/25 T0188: 0.25 kg at center, motor off",
-  "path": "/Users/dimi3/Documents/Research/lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/T0188_L01_PC_V00_TEMP01_clean.csv",
+  "path": "lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/T0188_L01_PC_V00_TEMP01_clean.csv",
   "condition": {
    "load_kg": 0.25,
    "position": "PC",
@@ -32,7 +32,7 @@
  {
   "id": "T0191",
   "label": "9/25 T0191: 0.25 kg at right, motor off",
-  "path": "/Users/dimi3/Documents/Research/lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/T0191_L01_PR_V00_TEMP01_clean.csv",
+  "path": "lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/T0191_L01_PR_V00_TEMP01_clean.csv",
   "condition": {
    "load_kg": 0.25,
    "position": "PR",
@@ -42,7 +42,7 @@
  {
   "id": "T0203",
   "label": "9/25 T0203: 0.5 kg at left, motor on (PWM 64)",
-  "path": "/Users/dimi3/Documents/Research/lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/ME2_T0203_L02_PL_V01_TEMP01_clean.csv",
+  "path": "lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/ME2_T0203_L02_PL_V01_TEMP01_clean.csv",
   "condition": {
    "load_kg": 0.5,
    "position": "PL",
@@ -52,7 +52,7 @@
  {
   "id": "T0226",
   "label": "9/25 T0226: 0.5 kg at center, motor on (PWM 128)",
-  "path": "/Users/dimi3/Documents/Research/lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/ME2_T0226_L02_PC_V02_TEMP01_clean.csv",
+  "path": "lab-scale-bridge-monitoring/SP2026-ME2/Fall 2026/Digital Twin Database/Twin Data/cleaned_data/9_25_loadvib/ME2_T0226_L02_PC_V02_TEMP01_clean.csv",
   "condition": {
    "load_kg": 0.5,
    "position": "PC",

@@ -1,0 +1,406 @@
+model,W,family,channel,severity,onset,packets,seconds
+IF,10,A1.1,humidity,S1,50,4.0,1.106
+IF,10,A1.1,humidity,S1,60,7.0,1.333
+IF,10,A1.1,humidity,S1,70,18.0,4.874
+IF,10,A1.1,humidity,S2,50,1.0,0.182
+IF,10,A1.1,humidity,S2,60,3.0,0.541
+IF,10,A1.1,humidity,S2,70,2.0,0.483
+IF,10,A1.1,humidity,S3,50,1.0,0.182
+IF,10,A1.1,humidity,S3,60,0.0,0.0
+IF,10,A1.1,humidity,S3,70,1.0,0.277
+IF,10,A1.1,temperature_c,S1,50,38.0,9.594
+IF,10,A1.1,temperature_c,S1,60,28.0,6.649
+IF,10,A1.1,temperature_c,S1,70,18.0,4.874
+IF,10,A1.1,temperature_c,S2,50,13.0,3.486
+IF,10,A1.1,temperature_c,S2,60,7.0,1.333
+IF,10,A1.1,temperature_c,S2,70,15.0,4.372
+IF,10,A1.1,temperature_c,S3,50,2.0,0.308
+IF,10,A1.1,temperature_c,S3,60,2.0,0.412
+IF,10,A1.1,temperature_c,S3,70,3.0,0.689
+IF,10,A1.2,humidity,S1,50,3.0,0.972
+IF,10,A1.2,humidity,S1,60,7.0,1.333
+IF,10,A1.2,humidity,S1,70,18.0,4.874
+IF,10,A1.2,humidity,S2,50,1.0,0.182
+IF,10,A1.2,humidity,S2,60,3.0,0.541
+IF,10,A1.2,humidity,S2,70,3.0,0.689
+IF,10,A1.2,humidity,S3,50,1.0,0.182
+IF,10,A1.2,humidity,S3,60,0.0,0.0
+IF,10,A1.2,humidity,S3,70,1.0,0.277
+IF,10,A1.2,temperature_c,S1,50,38.0,9.594
+IF,10,A1.2,temperature_c,S1,60,28.0,6.649
+IF,10,A1.2,temperature_c,S1,70,18.0,4.874
+IF,10,A1.2,temperature_c,S2,50,13.0,3.486
+IF,10,A1.2,temperature_c,S2,60,7.0,1.333
+IF,10,A1.2,temperature_c,S2,70,15.0,4.372
+IF,10,A1.2,temperature_c,S3,50,2.0,0.308
+IF,10,A1.2,temperature_c,S3,60,2.0,0.412
+IF,10,A1.2,temperature_c,S3,70,3.0,0.689
+IF,10,A1.3,temperature_c,S1,50,38.0,9.594
+IF,10,A1.3,temperature_c,S1,60,28.0,6.649
+IF,10,A1.3,temperature_c,S1,70,18.0,4.874
+IF,10,A1.3,temperature_c,S2,50,2.0,0.308
+IF,10,A1.3,temperature_c,S2,60,24.0,5.963
+IF,10,A1.3,temperature_c,S2,70,14.0,4.188
+IF,10,A1.3,temperature_c,S3,50,2.0,0.308
+IF,10,A1.3,temperature_c,S3,60,2.0,0.412
+IF,10,A1.3,temperature_c,S3,70,3.0,0.689
+AE,10,A1.1,humidity,S1,50,6.0,1.724
+AE,10,A1.1,humidity,S1,60,6.0,1.029
+AE,10,A1.1,humidity,S1,70,22.0,5.906
+AE,10,A1.1,humidity,S2,50,0.0,0.0
+AE,10,A1.1,humidity,S2,60,1.0,0.206
+AE,10,A1.1,humidity,S2,70,1.0,0.277
+AE,10,A1.1,humidity,S3,50,0.0,0.0
+AE,10,A1.1,humidity,S3,60,0.0,0.0
+AE,10,A1.1,humidity,S3,70,0.0,0.0
+AE,10,A1.1,temperature_c,S1,50,36.0,9.219
+AE,10,A1.1,temperature_c,S1,60,26.0,6.274
+AE,10,A1.1,temperature_c,S1,70,16.0,4.499
+AE,10,A1.1,temperature_c,S2,50,15.0,3.767
+AE,10,A1.1,temperature_c,S2,60,7.0,1.333
+AE,10,A1.1,temperature_c,S2,70,,
+AE,10,A1.1,temperature_c,S3,50,0.0,0.0
+AE,10,A1.1,temperature_c,S3,60,6.0,1.029
+AE,10,A1.1,temperature_c,S3,70,2.0,0.483
+AE,10,A1.2,humidity,S1,50,4.0,1.106
+AE,10,A1.2,humidity,S1,60,5.0,0.822
+AE,10,A1.2,humidity,S1,70,22.0,5.906
+AE,10,A1.2,humidity,S2,50,0.0,0.0
+AE,10,A1.2,humidity,S2,60,1.0,0.206
+AE,10,A1.2,humidity,S2,70,1.0,0.277
+AE,10,A1.2,humidity,S3,50,0.0,0.0
+AE,10,A1.2,humidity,S3,60,0.0,0.0
+AE,10,A1.2,humidity,S3,70,0.0,0.0
+AE,10,A1.2,temperature_c,S1,50,36.0,9.219
+AE,10,A1.2,temperature_c,S1,60,26.0,6.274
+AE,10,A1.2,temperature_c,S1,70,16.0,4.499
+AE,10,A1.2,temperature_c,S2,50,15.0,3.767
+AE,10,A1.2,temperature_c,S2,60,7.0,1.333
+AE,10,A1.2,temperature_c,S2,70,,
+AE,10,A1.2,temperature_c,S3,50,0.0,0.0
+AE,10,A1.2,temperature_c,S3,60,6.0,1.029
+AE,10,A1.2,temperature_c,S3,70,2.0,0.483
+AE,10,A1.3,temperature_c,S1,50,36.0,9.219
+AE,10,A1.3,temperature_c,S1,60,26.0,6.274
+AE,10,A1.3,temperature_c,S1,70,16.0,4.499
+AE,10,A1.3,temperature_c,S2,50,0.0,0.0
+AE,10,A1.3,temperature_c,S2,60,20.0,4.691
+AE,10,A1.3,temperature_c,S2,70,10.0,2.916
+AE,10,A1.3,temperature_c,S3,50,0.0,0.0
+AE,10,A1.3,temperature_c,S3,60,6.0,1.029
+AE,10,A1.3,temperature_c,S3,70,2.0,0.483
+Window z,10,A1.1,humidity,S1,50,6.0,1.724
+Window z,10,A1.1,humidity,S1,60,1.0,0.206
+Window z,10,A1.1,humidity,S1,70,0.0,0.0
+Window z,10,A1.1,humidity,S2,50,1.0,0.182
+Window z,10,A1.1,humidity,S2,60,4.0,0.668
+Window z,10,A1.1,humidity,S2,70,3.0,0.689
+Window z,10,A1.1,humidity,S3,50,1.0,0.182
+Window z,10,A1.1,humidity,S3,60,0.0,0.0
+Window z,10,A1.1,humidity,S3,70,0.0,0.0
+Window z,10,A1.1,temperature_c,S1,50,42.0,10.626
+Window z,10,A1.1,temperature_c,S1,60,32.0,7.681
+Window z,10,A1.1,temperature_c,S1,70,22.0,5.906
+Window z,10,A1.1,temperature_c,S2,50,14.0,3.613
+Window z,10,A1.1,temperature_c,S2,60,7.0,1.333
+Window z,10,A1.1,temperature_c,S2,70,,
+Window z,10,A1.1,temperature_c,S3,50,2.0,0.308
+Window z,10,A1.1,temperature_c,S3,60,6.0,1.029
+Window z,10,A1.1,temperature_c,S3,70,5.0,1.502
+Window z,10,A1.2,humidity,S1,50,4.0,1.106
+Window z,10,A1.2,humidity,S1,60,1.0,0.206
+Window z,10,A1.2,humidity,S1,70,0.0,0.0
+Window z,10,A1.2,humidity,S2,50,2.0,0.308
+Window z,10,A1.2,humidity,S2,60,4.0,0.668
+Window z,10,A1.2,humidity,S2,70,3.0,0.689
+Window z,10,A1.2,humidity,S3,50,1.0,0.182
+Window z,10,A1.2,humidity,S3,60,0.0,0.0
+Window z,10,A1.2,humidity,S3,70,0.0,0.0
+Window z,10,A1.2,temperature_c,S1,50,42.0,10.626
+Window z,10,A1.2,temperature_c,S1,60,32.0,7.681
+Window z,10,A1.2,temperature_c,S1,70,22.0,5.906
+Window z,10,A1.2,temperature_c,S2,50,14.0,3.613
+Window z,10,A1.2,temperature_c,S2,60,7.0,1.333
+Window z,10,A1.2,temperature_c,S2,70,,
+Window z,10,A1.2,temperature_c,S3,50,2.0,0.308
+Window z,10,A1.2,temperature_c,S3,60,6.0,1.029
+Window z,10,A1.2,temperature_c,S3,70,5.0,1.502
+Window z,10,A1.3,temperature_c,S1,50,42.0,10.626
+Window z,10,A1.3,temperature_c,S1,60,32.0,7.681
+Window z,10,A1.3,temperature_c,S1,70,22.0,5.906
+Window z,10,A1.3,temperature_c,S2,50,4.0,1.106
+Window z,10,A1.3,temperature_c,S2,60,19.0,4.51
+Window z,10,A1.3,temperature_c,S2,70,9.0,2.735
+Window z,10,A1.3,temperature_c,S3,50,2.0,0.308
+Window z,10,A1.3,temperature_c,S3,60,6.0,1.029
+Window z,10,A1.3,temperature_c,S3,70,5.0,1.502
+IF,30,A1.1,humidity,S1,50,7.0,1.926
+IF,30,A1.1,humidity,S1,60,7.0,1.333
+IF,30,A1.1,humidity,S1,70,2.0,0.483
+IF,30,A1.1,humidity,S2,50,1.0,0.182
+IF,30,A1.1,humidity,S2,60,5.0,0.822
+IF,30,A1.1,humidity,S2,70,1.0,0.277
+IF,30,A1.1,humidity,S3,50,1.0,0.182
+IF,30,A1.1,humidity,S3,60,1.0,0.206
+IF,30,A1.1,humidity,S3,70,0.0,0.0
+IF,30,A1.1,temperature_c,S1,50,20.0,4.72
+IF,30,A1.1,temperature_c,S1,60,,
+IF,30,A1.1,temperature_c,S1,70,,
+IF,30,A1.1,temperature_c,S2,50,17.0,4.278
+IF,30,A1.1,temperature_c,S2,60,9.0,1.64
+IF,30,A1.1,temperature_c,S2,70,,
+IF,30,A1.1,temperature_c,S3,50,5.0,1.311
+IF,30,A1.1,temperature_c,S3,60,5.0,0.822
+IF,30,A1.1,temperature_c,S3,70,2.0,0.483
+IF,30,A1.2,humidity,S1,50,6.0,1.724
+IF,30,A1.2,humidity,S1,60,6.0,1.029
+IF,30,A1.2,humidity,S1,70,2.0,0.483
+IF,30,A1.2,humidity,S2,50,1.0,0.182
+IF,30,A1.2,humidity,S2,60,5.0,0.822
+IF,30,A1.2,humidity,S2,70,1.0,0.277
+IF,30,A1.2,humidity,S3,50,1.0,0.182
+IF,30,A1.2,humidity,S3,60,1.0,0.206
+IF,30,A1.2,humidity,S3,70,0.0,0.0
+IF,30,A1.2,temperature_c,S1,50,20.0,4.72
+IF,30,A1.2,temperature_c,S1,60,,
+IF,30,A1.2,temperature_c,S1,70,,
+IF,30,A1.2,temperature_c,S2,50,17.0,4.278
+IF,30,A1.2,temperature_c,S2,60,9.0,1.64
+IF,30,A1.2,temperature_c,S2,70,,
+IF,30,A1.2,temperature_c,S3,50,5.0,1.311
+IF,30,A1.2,temperature_c,S3,60,5.0,0.822
+IF,30,A1.2,temperature_c,S3,70,2.0,0.483
+IF,30,A1.3,temperature_c,S1,50,20.0,4.72
+IF,30,A1.3,temperature_c,S1,60,,
+IF,30,A1.3,temperature_c,S1,70,,
+IF,30,A1.3,temperature_c,S2,50,16.0,3.974
+IF,30,A1.3,temperature_c,S2,60,12.0,2.258
+IF,30,A1.3,temperature_c,S2,70,3.0,0.689
+IF,30,A1.3,temperature_c,S3,50,5.0,1.311
+IF,30,A1.3,temperature_c,S3,60,5.0,0.822
+IF,30,A1.3,temperature_c,S3,70,2.0,0.483
+AE,30,A1.1,humidity,S1,50,9.0,2.74
+AE,30,A1.1,humidity,S1,60,7.0,1.333
+AE,30,A1.1,humidity,S1,70,4.0,0.892
+AE,30,A1.1,humidity,S2,50,2.0,0.308
+AE,30,A1.1,humidity,S2,60,4.0,0.668
+AE,30,A1.1,humidity,S2,70,2.0,0.483
+AE,30,A1.1,humidity,S3,50,0.0,0.0
+AE,30,A1.1,humidity,S3,60,0.0,0.0
+AE,30,A1.1,humidity,S3,70,0.0,0.0
+AE,30,A1.1,temperature_c,S1,50,50.0,12.575
+AE,30,A1.1,temperature_c,S1,60,40.0,9.63
+AE,30,A1.1,temperature_c,S1,70,30.0,7.855
+AE,30,A1.1,temperature_c,S2,50,19.0,4.585
+AE,30,A1.1,temperature_c,S2,60,9.0,1.64
+AE,30,A1.1,temperature_c,S2,70,,
+AE,30,A1.1,temperature_c,S3,50,4.0,1.106
+AE,30,A1.1,temperature_c,S3,60,6.0,1.029
+AE,30,A1.1,temperature_c,S3,70,1.0,0.277
+AE,30,A1.2,humidity,S1,50,9.0,2.74
+AE,30,A1.2,humidity,S1,60,6.0,1.029
+AE,30,A1.2,humidity,S1,70,4.0,0.892
+AE,30,A1.2,humidity,S2,50,2.0,0.308
+AE,30,A1.2,humidity,S2,60,4.0,0.668
+AE,30,A1.2,humidity,S2,70,3.0,0.689
+AE,30,A1.2,humidity,S3,50,0.0,0.0
+AE,30,A1.2,humidity,S3,60,0.0,0.0
+AE,30,A1.2,humidity,S3,70,0.0,0.0
+AE,30,A1.2,temperature_c,S1,50,50.0,12.575
+AE,30,A1.2,temperature_c,S1,60,40.0,9.63
+AE,30,A1.2,temperature_c,S1,70,30.0,7.855
+AE,30,A1.2,temperature_c,S2,50,19.0,4.585
+AE,30,A1.2,temperature_c,S2,60,9.0,1.64
+AE,30,A1.2,temperature_c,S2,70,,
+AE,30,A1.2,temperature_c,S3,50,4.0,1.106
+AE,30,A1.2,temperature_c,S3,60,6.0,1.029
+AE,30,A1.2,temperature_c,S3,70,1.0,0.277
+AE,30,A1.3,temperature_c,S1,50,50.0,12.575
+AE,30,A1.3,temperature_c,S1,60,40.0,9.63
+AE,30,A1.3,temperature_c,S1,70,30.0,7.855
+AE,30,A1.3,temperature_c,S2,50,16.0,3.974
+AE,30,A1.3,temperature_c,S2,60,27.0,6.517
+AE,30,A1.3,temperature_c,S2,70,17.0,4.742
+AE,30,A1.3,temperature_c,S3,50,4.0,1.106
+AE,30,A1.3,temperature_c,S3,60,6.0,1.029
+AE,30,A1.3,temperature_c,S3,70,1.0,0.277
+Window z,30,A1.1,humidity,S1,50,9.0,2.74
+Window z,30,A1.1,humidity,S1,60,6.0,1.029
+Window z,30,A1.1,humidity,S1,70,3.0,0.689
+Window z,30,A1.1,humidity,S2,50,2.0,0.308
+Window z,30,A1.1,humidity,S2,60,4.0,0.668
+Window z,30,A1.1,humidity,S2,70,6.0,1.708
+Window z,30,A1.1,humidity,S3,50,2.0,0.308
+Window z,30,A1.1,humidity,S3,60,1.0,0.206
+Window z,30,A1.1,humidity,S3,70,0.0,0.0
+Window z,30,A1.1,temperature_c,S1,50,48.0,12.165
+Window z,30,A1.1,temperature_c,S1,60,38.0,9.22
+Window z,30,A1.1,temperature_c,S1,70,29.0,7.572
+Window z,30,A1.1,temperature_c,S2,50,21.0,4.997
+Window z,30,A1.1,temperature_c,S2,60,21.0,5.404
+Window z,30,A1.1,temperature_c,S2,70,,
+Window z,30,A1.1,temperature_c,S3,50,5.0,1.311
+Window z,30,A1.1,temperature_c,S3,60,6.0,1.029
+Window z,30,A1.1,temperature_c,S3,70,8.0,2.527
+Window z,30,A1.2,humidity,S1,50,8.0,2.131
+Window z,30,A1.2,humidity,S1,60,6.0,1.029
+Window z,30,A1.2,humidity,S1,70,3.0,0.689
+Window z,30,A1.2,humidity,S2,50,2.0,0.308
+Window z,30,A1.2,humidity,S2,60,4.0,0.668
+Window z,30,A1.2,humidity,S2,70,7.0,1.924
+Window z,30,A1.2,humidity,S3,50,2.0,0.308
+Window z,30,A1.2,humidity,S3,60,1.0,0.206
+Window z,30,A1.2,humidity,S3,70,0.0,0.0
+Window z,30,A1.2,temperature_c,S1,50,48.0,12.165
+Window z,30,A1.2,temperature_c,S1,60,38.0,9.22
+Window z,30,A1.2,temperature_c,S1,70,29.0,7.572
+Window z,30,A1.2,temperature_c,S2,50,21.0,4.997
+Window z,30,A1.2,temperature_c,S2,60,21.0,5.404
+Window z,30,A1.2,temperature_c,S2,70,,
+Window z,30,A1.2,temperature_c,S3,50,5.0,1.311
+Window z,30,A1.2,temperature_c,S3,60,6.0,1.029
+Window z,30,A1.2,temperature_c,S3,70,8.0,2.527
+Window z,30,A1.3,temperature_c,S1,50,48.0,12.165
+Window z,30,A1.3,temperature_c,S1,60,38.0,9.22
+Window z,30,A1.3,temperature_c,S1,70,29.0,7.572
+Window z,30,A1.3,temperature_c,S2,50,16.0,3.974
+Window z,30,A1.3,temperature_c,S2,60,24.0,5.963
+Window z,30,A1.3,temperature_c,S2,70,19.0,5.295
+Window z,30,A1.3,temperature_c,S3,50,5.0,1.311
+Window z,30,A1.3,temperature_c,S3,60,6.0,1.029
+Window z,30,A1.3,temperature_c,S3,70,8.0,2.527
+IF,50,A1.1,humidity,S1,50,37.0,9.462
+IF,50,A1.1,humidity,S1,60,28.0,6.649
+IF,50,A1.1,humidity,S1,70,19.0,5.295
+IF,50,A1.1,humidity,S2,50,5.0,1.311
+IF,50,A1.1,humidity,S2,60,2.0,0.412
+IF,50,A1.1,humidity,S2,70,4.0,0.892
+IF,50,A1.1,humidity,S3,50,4.0,1.106
+IF,50,A1.1,humidity,S3,60,27.0,6.517
+IF,50,A1.1,humidity,S3,70,17.0,4.742
+IF,50,A1.1,temperature_c,S1,50,5.0,1.311
+IF,50,A1.1,temperature_c,S1,60,,
+IF,50,A1.1,temperature_c,S1,70,,
+IF,50,A1.1,temperature_c,S2,50,,
+IF,50,A1.1,temperature_c,S2,60,,
+IF,50,A1.1,temperature_c,S2,70,,
+IF,50,A1.1,temperature_c,S3,50,2.0,0.308
+IF,50,A1.1,temperature_c,S3,60,40.0,9.63
+IF,50,A1.1,temperature_c,S3,70,30.0,7.855
+IF,50,A1.2,humidity,S1,50,37.0,9.462
+IF,50,A1.2,humidity,S1,60,27.0,6.517
+IF,50,A1.2,humidity,S1,70,19.0,5.295
+IF,50,A1.2,humidity,S2,50,5.0,1.311
+IF,50,A1.2,humidity,S2,60,2.0,0.412
+IF,50,A1.2,humidity,S2,70,5.0,1.502
+IF,50,A1.2,humidity,S3,50,4.0,1.106
+IF,50,A1.2,humidity,S3,60,27.0,6.517
+IF,50,A1.2,humidity,S3,70,17.0,4.742
+IF,50,A1.2,temperature_c,S1,50,5.0,1.311
+IF,50,A1.2,temperature_c,S1,60,,
+IF,50,A1.2,temperature_c,S1,70,,
+IF,50,A1.2,temperature_c,S2,50,,
+IF,50,A1.2,temperature_c,S2,60,,
+IF,50,A1.2,temperature_c,S2,70,,
+IF,50,A1.2,temperature_c,S3,50,2.0,0.308
+IF,50,A1.2,temperature_c,S3,60,40.0,9.63
+IF,50,A1.2,temperature_c,S3,70,30.0,7.855
+IF,50,A1.3,temperature_c,S1,50,5.0,1.311
+IF,50,A1.3,temperature_c,S1,60,,
+IF,50,A1.3,temperature_c,S1,70,,
+IF,50,A1.3,temperature_c,S2,50,4.0,1.106
+IF,50,A1.3,temperature_c,S2,60,,
+IF,50,A1.3,temperature_c,S2,70,30.0,7.855
+IF,50,A1.3,temperature_c,S3,50,2.0,0.308
+IF,50,A1.3,temperature_c,S3,60,40.0,9.63
+IF,50,A1.3,temperature_c,S3,70,30.0,7.855
+AE,50,A1.1,humidity,S1,50,11.0,3.151
+AE,50,A1.1,humidity,S1,60,8.0,1.466
+AE,50,A1.1,humidity,S1,70,16.0,4.499
+AE,50,A1.1,humidity,S2,50,4.0,1.106
+AE,50,A1.1,humidity,S2,60,5.0,0.822
+AE,50,A1.1,humidity,S2,70,3.0,0.689
+AE,50,A1.1,humidity,S3,50,1.0,0.182
+AE,50,A1.1,humidity,S3,60,0.0,0.0
+AE,50,A1.1,humidity,S3,70,0.0,0.0
+AE,50,A1.1,temperature_c,S1,50,39.0,10.015
+AE,50,A1.1,temperature_c,S1,60,33.0,7.888
+AE,50,A1.1,temperature_c,S1,70,23.0,6.113
+AE,50,A1.1,temperature_c,S2,50,35.0,9.092
+AE,50,A1.1,temperature_c,S2,60,45.0,10.859
+AE,50,A1.1,temperature_c,S2,70,,
+AE,50,A1.1,temperature_c,S3,50,4.0,1.106
+AE,50,A1.1,temperature_c,S3,60,6.0,1.029
+AE,50,A1.1,temperature_c,S3,70,5.0,1.502
+AE,50,A1.2,humidity,S1,50,11.0,3.151
+AE,50,A1.2,humidity,S1,60,8.0,1.466
+AE,50,A1.2,humidity,S1,70,15.0,4.372
+AE,50,A1.2,humidity,S2,50,4.0,1.106
+AE,50,A1.2,humidity,S2,60,5.0,0.822
+AE,50,A1.2,humidity,S2,70,5.0,1.502
+AE,50,A1.2,humidity,S3,50,1.0,0.182
+AE,50,A1.2,humidity,S3,60,0.0,0.0
+AE,50,A1.2,humidity,S3,70,0.0,0.0
+AE,50,A1.2,temperature_c,S1,50,39.0,10.015
+AE,50,A1.2,temperature_c,S1,60,33.0,7.888
+AE,50,A1.2,temperature_c,S1,70,23.0,6.113
+AE,50,A1.2,temperature_c,S2,50,35.0,9.092
+AE,50,A1.2,temperature_c,S2,60,45.0,10.859
+AE,50,A1.2,temperature_c,S2,70,,
+AE,50,A1.2,temperature_c,S3,50,4.0,1.106
+AE,50,A1.2,temperature_c,S3,60,6.0,1.029
+AE,50,A1.2,temperature_c,S3,70,5.0,1.502
+AE,50,A1.3,temperature_c,S1,50,39.0,10.015
+AE,50,A1.3,temperature_c,S1,60,33.0,7.888
+AE,50,A1.3,temperature_c,S1,70,23.0,6.113
+AE,50,A1.3,temperature_c,S2,50,29.0,7.455
+AE,50,A1.3,temperature_c,S2,60,24.0,5.963
+AE,50,A1.3,temperature_c,S2,70,16.0,4.499
+AE,50,A1.3,temperature_c,S3,50,4.0,1.106
+AE,50,A1.3,temperature_c,S3,60,6.0,1.029
+AE,50,A1.3,temperature_c,S3,70,5.0,1.502
+Window z,50,A1.1,humidity,S1,50,12.0,3.357
+Window z,50,A1.1,humidity,S1,60,7.0,1.333
+Window z,50,A1.1,humidity,S1,70,6.0,1.708
+Window z,50,A1.1,humidity,S2,50,1.0,0.182
+Window z,50,A1.1,humidity,S2,60,3.0,0.541
+Window z,50,A1.1,humidity,S2,70,5.0,1.502
+Window z,50,A1.1,humidity,S3,50,2.0,0.308
+Window z,50,A1.1,humidity,S3,60,2.0,0.412
+Window z,50,A1.1,humidity,S3,70,1.0,0.277
+Window z,50,A1.1,temperature_c,S1,50,39.0,10.015
+Window z,50,A1.1,temperature_c,S1,60,30.0,7.281
+Window z,50,A1.1,temperature_c,S1,70,22.0,5.906
+Window z,50,A1.1,temperature_c,S2,50,27.0,6.644
+Window z,50,A1.1,temperature_c,S2,60,40.0,9.63
+Window z,50,A1.1,temperature_c,S2,70,,
+Window z,50,A1.1,temperature_c,S3,50,5.0,1.311
+Window z,50,A1.1,temperature_c,S3,60,6.0,1.029
+Window z,50,A1.1,temperature_c,S3,70,6.0,1.708
+Window z,50,A1.2,humidity,S1,50,11.0,3.151
+Window z,50,A1.2,humidity,S1,60,7.0,1.333
+Window z,50,A1.2,humidity,S1,70,6.0,1.708
+Window z,50,A1.2,humidity,S2,50,1.0,0.182
+Window z,50,A1.2,humidity,S2,60,4.0,0.668
+Window z,50,A1.2,humidity,S2,70,5.0,1.502
+Window z,50,A1.2,humidity,S3,50,3.0,0.972
+Window z,50,A1.2,humidity,S3,60,2.0,0.412
+Window z,50,A1.2,humidity,S3,70,1.0,0.277
+Window z,50,A1.2,temperature_c,S1,50,39.0,10.015
+Window z,50,A1.2,temperature_c,S1,60,30.0,7.281
+Window z,50,A1.2,temperature_c,S1,70,22.0,5.906
+Window z,50,A1.2,temperature_c,S2,50,27.0,6.644
+Window z,50,A1.2,temperature_c,S2,60,40.0,9.63
+Window z,50,A1.2,temperature_c,S2,70,,
+Window z,50,A1.2,temperature_c,S3,50,5.0,1.311
+Window z,50,A1.2,temperature_c,S3,60,6.0,1.029
+Window z,50,A1.2,temperature_c,S3,70,6.0,1.708
+Window z,50,A1.3,temperature_c,S1,50,39.0,10.015
+Window z,50,A1.3,temperature_c,S1,60,30.0,7.281
+Window z,50,A1.3,temperature_c,S1,70,22.0,5.906
+Window z,50,A1.3,temperature_c,S2,50,16.0,3.974
+Window z,50,A1.3,temperature_c,S2,60,19.0,4.51
+Window z,50,A1.3,temperature_c,S2,70,17.0,4.742
+Window z,50,A1.3,temperature_c,S3,50,5.0,1.311
+Window z,50,A1.3,temperature_c,S3,60,6.0,1.029
+Window z,50,A1.3,temperature_c,S3,70,6.0,1.708

@@ -1,0 +1,26 @@
+{
+ "logged_rows": 862,
+ "hmac_valid": 862,
+ "first_seq": 51,
+ "last_seq": 915,
+ "console_published": 857,
+ "live_rows_to_console_seq": 806,
+ "replaced_by_replay": 51,
+ "accounted_for": 857,
+ "unpublished_gap": 3,
+ "replay_rows": 51,
+ "replay_rejected": 51,
+ "honest_noload_packets": 714,
+ "honest_noload_alerts": 39,
+ "honest_noload_twin_rows": 35,
+ "honest_noload_arrival_rows": 4,
+ "honest_noload_loadcell_over_3.2": 0,
+ "pass_with_load_selected": 54,
+ "pass_with_load_selected_alerts": 52,
+ "offset_packets": 43,
+ "offset_load_selected_kg": [
+  1.0
+ ],
+ "offset_left_median_counts": 328436.0,
+ "offset_left_median_z": -31.33
+}

@@ -1,0 +1,56 @@
+{
+  "name": "Window-mean residual z-rule, two scales",
+  "version": "1.0.0-provisional",
+  "scope": "Physical-plausibility layer: spoofed temperature or humidity that passes crypto. Replay and timing layers are not locked.",
+  "statistic": "z = (window mean - expected) / (tolerance / sqrt(W)) for temperature and humidity; flag when max |z| exceeds the threshold",
+  "decision": "one decision per W packets (non-overlapping windows)",
+  "twin": {
+    "kind": "clean baseline, constant",
+    "expected": {
+      "temp_c": 24.9468,
+      "humidity": 47.3856
+    },
+    "tolerance": {
+      "temp_c": 0.5083,
+      "humidity": 1.5143
+    },
+    "baseline_packets": 188,
+    "source": "session S20260501-02, seq <= 254"
+  },
+  "windows": [
+    {
+      "W": 10,
+      "role": "fast",
+      "thresholds": {
+        "advisory": 4.598,
+        "alarm": 5.295
+      },
+      "seconds_per_decision_at_assumed_rate": 2.6
+    },
+    {
+      "W": 50,
+      "role": "standard",
+      "thresholds": {
+        "advisory": 4.64,
+        "alarm": 5.456
+      },
+      "seconds_per_decision_at_assumed_rate": 12.9
+    }
+  ],
+  "tiers": {
+    "advisory": "investigate; false-alarm budget 1 per day for the whole stack",
+    "alarm": "act; false-alarm budget 1 per 30 days for the whole stack"
+  },
+  "threshold_basis": "closed-form false-alarm rate with a 1 + W/n baseline margin; budget split equally between windows",
+  "assumed_packet_interval_ms": 257.2,
+  "not_selected": {
+    "Autoencoder": "about equal AUC; no closed-form false-alarm rate, needs training",
+    "Shallow MLP": "lower AUC, needs attack labels, fails on an unseen channel",
+    "Isolation Forest": "lowest AUC"
+  },
+  "revalidate_when": [
+    "a clean capture of about 40 minutes with a different random sequence is available (refit baseline, recheck false-alarm rate)",
+    "the deployed packet interval differs from the assumed one (false alarms per day scale with it)",
+    "replay or timing attack data arrives (add and lock those layers)"
+  ]
+}

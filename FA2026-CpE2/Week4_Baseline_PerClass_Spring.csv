@@ -1,0 +1,7 @@
+,CORRUPTED,DROPPED,NOISE_INJECTED,MALFORMED
+Always NORMAL (reference),0.0,0.0,0.0,0.0
+Crypto verdict (existing defense),1.0,1.0,1.0,1.0
+Payload validity + duty range,1.0,1.0,1.0,1.0
+Missing seq/timestamp,0.0,1.0,0.0,1.0
+"Continuity, live view",0.0,0.0,0.0,0.0
+Timing robust z-score,0.0,0.0,0.0,0.0

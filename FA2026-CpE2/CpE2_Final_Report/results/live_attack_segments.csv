@@ -1,0 +1,12 @@
+start,mode,packets,intended_layer,packets_flagged_by_layer,first_flag_packet,rejected,same_layer_on_prior_honest,prior_honest_packets
+12:46:06,offset,34,Digital twin residual,33,2,0,0,60
+12:47:39,offset,33,Digital twin residual,32,2,0,6,59
+12:48:12,freeze,33,Load-freeze detector,25,9,0,0,27
+12:48:45,replay,31,Receiver freshness,31,1,31,0,0
+12:49:16,drop,28,Receiver freshness (sequence gaps),25,1,0,0,0
+12:50:00,tamper,38,Encryption / tag,18,1,18,0,0
+12:50:38,scale,29,Digital twin residual,28,2,0,0,0
+12:51:07,freshreplay,38,Payload history,5,3,0,0,0
+12:51:47,delay,31,Arrival timing,29,2,0,0,0
+12:52:19,burst,37,Arrival timing,21,2,0,0,0
+12:52:53,fault,61,Sensor-fault check,61,1,0,0,0

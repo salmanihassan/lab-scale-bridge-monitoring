@@ -1,0 +1,12 @@
+# versions used for the report (Python 3.14.6, macOS 26.5.2). Mosquitto 2.1.2 is installed separately (brew install mosquitto).
+numpy==2.5.3
+pandas==3.0.5
+matplotlib==3.11.2
+scikit-learn==1.9.1
+scipy==1.18.1
+joblib==1.6.0
+paho-mqtt==2.1.0
+aiohttp==3.14.5
+pycryptodome==4.2.0
+python-docx==1.2.0
+nbformat==5.11.1
