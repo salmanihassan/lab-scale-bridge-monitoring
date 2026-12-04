@@ -2,11 +2,13 @@
 """
 Tests for host/dt_receiver.py, host/dt_setup_security.py and host/dt_security_check.py.
 
-  python test_receiver.py typical.json worst.json            # unit tests only
-  python test_receiver.py typical.json worst.json --e2e      # also stage 2a and 2b
-                                                             # through a real mosquitto
-typical.json and worst.json are signed by test_payload.c (C signer) with the
-test key bytes 0x00..0x1f and kid "ktest".
+  python test_receiver.py typical.json worst.json [attacked.json] [--e2e]
+
+Without --e2e only the unit tests run; --e2e also runs stage 2a and 2b through a real
+mosquitto. Without attacked.json the board-side forgery check is skipped.
+typical.json, worst.json and attacked.json are signed by test_payload.c (C signer) with the
+test key bytes 0x00..0x1f and kid "ktest". attacked.json is typical with ATK_OFFSET applied
+to load cell 1 before signing.
 """
 import csv
 import json
@@ -254,10 +256,34 @@ def e2e(typical):
     shutil.rmtree(tmp)
 
 
+def test_board_side_forgery_is_accepted(typical, attacked):
+    """The two-actor claim: a compromised node alters the load cell BEFORE signing, so the
+    packet carries a valid HMAC under the real key and every receiver check passes. Only the
+    twin residual / AI model can catch it."""
+    if attacked is None:
+        print("SKIP board-side forgery (no attacked.json given)")
+        return
+    t = json.loads(typical)
+    a = json.loads(attacked)
+    check(len(a["l1"]) == len(t["l1"]) and len(t["l1"]) > 0
+          and all(x is not None and y is not None and x - y == 50000 for x, y in zip(a["l1"], t["l1"])),
+          "attacked packet l1 is typical's l1 + 50000 sample for sample")
+    check(a["l2"] == t["l2"], "attacked packet l2 is identical to typical's")
+    tmp = tempfile.mkdtemp()
+    rx = R.Receiver(tmp, "forge", KEYS, quiet=True, state_path=os.path.join(tmp, "sf.json"))
+    verdict = rx.on_batch(attacked, TOPIC, t["t0_ms"] + 1100)[0]
+    check(verdict == "accepted", f"board-side forged packet carries a valid signature and is accepted ({verdict})")
+    rx.close()
+    shutil.rmtree(tmp)
+
+
 if __name__ == "__main__":
-    typical = open(sys.argv[1], "rb").read()
-    worst = open(sys.argv[2], "rb").read()
+    pos = [a for a in sys.argv[1:] if not a.startswith("--")]
+    typical = open(pos[0], "rb").read()
+    worst = open(pos[1], "rb").read()
+    attacked = open(pos[2], "rb").read() if len(pos) > 2 else None
     unit(typical, worst)
+    test_board_side_forgery_is_accepted(typical, attacked)
     if "--e2e" in sys.argv:
         e2e(typical)
     print("ALL PASS" if fails == 0 else f"{fails} FAILED")

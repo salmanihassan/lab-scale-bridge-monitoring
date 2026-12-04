@@ -1,8 +1,10 @@
 /*
  * Host test for src/payload.c (any gcc):
  *   gcc -std=c99 -Wall -I../src -o test_payload test_payload.c ../src/payload.c
- *   ./test_payload worst.json typical.json
- * Writes a worst-case batch and a typical batch as signed JSON for
+ *   ./test_payload worst.json typical.json [attacked.json]
+ * (attacked.json also needs ../src/attack.c on the command line.)
+ * Writes a worst-case batch, a typical batch and optionally the typical batch with an
+ * ATK_OFFSET of +50000 on load cell 1 applied before signing, as signed JSON for
  * test_receiver.py. Test key: bytes 0x00..0x1f, kid "ktest" (test_receiver.py
  * uses the same values).
  *   gcc -std=c99 -Wall -I../src -o test_payload test_payload.c ../src/payload.c ../src/dt_hmac.c
@@ -10,6 +12,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "attack.h"
 #include "payload.h"
 
 static DT_Batch b;
@@ -129,6 +132,26 @@ int main(int argc, char **argv)
         ++fails;
     } else if (argc > 2) {
         writeFile(argv[2], out);
+    }
+
+    /* Attacked: the typical batch with a board-side offset on load cell 1, applied before
+     * encode and sign, so the packet carries a valid signature under the real key. Written
+     * only when argv[3] is given. b still holds the typical batch. */
+    if (argc > 3) {
+        AttackConfig cfg;
+        memset(&cfg, 0, sizeof(cfg));
+        cfg.mode = ATK_OFFSET;
+        cfg.cell = 0;
+        cfg.offset_counts = 50000;
+        Attack_init(&cfg);
+        Attack_apply(&b);
+        len = Payload_encode(&b, "CC3220SF_NODE_01", KID, 0x1a2b3c4du, 124450u, out, sizeof(out));
+        len = Payload_sign(out, len, sizeof(out), key, sizeof(key));
+        printf("attacked signed: %d bytes\n", len);
+        if ((len < 0) || (writeFile(argv[3], out) != 0)) {
+            puts("FAIL attacked");
+            ++fails;
+        }
     }
 
     printf("%s\n", fails ? "FAILED" : "PASS");

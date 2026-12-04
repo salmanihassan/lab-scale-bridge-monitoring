@@ -1,6 +1,6 @@
 /*
  * Host race test for Attack_setMode (control task) against Attack_apply
- * (publisher task), src/attack.c. Not part of run_tests.sh yet.
+ * (publisher task), src/attack.c. Run by run_tests.sh.
  *   gcc -std=c99 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -pthread -I../src \
  *       -o test_attack_race test_attack_race.c ../src/attack.c
  *   ./test_attack_race
