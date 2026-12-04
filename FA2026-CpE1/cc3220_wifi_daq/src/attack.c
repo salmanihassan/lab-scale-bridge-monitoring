@@ -12,6 +12,10 @@
 
 #include <string.h>
 
+/* volatile orders only against other volatile accesses; the slots are plain,
+ * so the compiler must be told not to move them across the s_gen access. */
+#define ATK_COMPILER_BARRIER() __asm volatile("" ::: "memory")
+
 static AttackConfig s_slot[2];
 static volatile uint32_t s_gen;  /* zero: slot 0, mode ATK_OFF */
 
@@ -33,12 +37,16 @@ void Attack_setMode(const AttackConfig *cfg)
         return;
     }
     s_slot[(gen + 1u) & 1u] = *cfg;
+    ATK_COMPILER_BARRIER();  /* slot write must land before the publish */
     s_gen = gen + 1u;
 }
 
 AttackMode Attack_currentMode(void)
 {
-    return s_slot[s_gen & 1u].mode;
+    const uint32_t gen = s_gen;
+
+    ATK_COMPILER_BARRIER();
+    return s_slot[gen & 1u].mode;
 }
 
 uint32_t Attack_generation(void)
@@ -49,7 +57,12 @@ uint32_t Attack_generation(void)
 void Attack_apply(DT_Batch *b)
 {
     const uint32_t gen = s_gen;
-    const AttackConfig cfg = s_slot[gen & 1u];
+    AttackConfig cfg;
+
+    /* Single writer means at most one setMode per apply; a second one during
+     * this snapshot could tear it. */
+    ATK_COMPILER_BARRIER();  /* read the generation before the slot */
+    cfg = s_slot[gen & 1u];
 
     if ((b == NULL) || (cfg.mode == ATK_OFF)) {
         return;
