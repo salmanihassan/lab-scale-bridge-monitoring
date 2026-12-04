@@ -8,3 +8,6 @@ SP2026-ME2/Fall 2026/Digital Twin TI Board Setup/Installation Files/simplelink_c
 SP2026-ME2/Fall 2026/Digital Twin TI Board Setup/Installation Files/uniflash_sl.9.6.0.5764.exe
 SP2026-ME2/Fall 2026/Digital Twin TI Board Setup/Installation Files/CCS_21.0.1.00010_win/components/THEIA-21.0.1.00010-windows-x64.pak
 SP2026-ME2/Fall 2026/Digital Twin TI Board Setup/Installation Files/CCS_21.0.1.00010_win/components/TI_ARM_CLANG-21.0.1.00010-windows-x64.pak
+
+# UniFlash rewrites its own cache every time it flashes a board.
+SP2026-ME2/Fall 2026/Digital Twin TI Board Setup/cc3220_daq/build/uniflash_appdata/
