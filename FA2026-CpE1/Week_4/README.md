@@ -4,6 +4,8 @@ Task order: implement offset and scaling attacks on sensor data, inject falsifie
 
 Taxonomy codes covered: A1.1 constant_offset, A1.2 scale_factor, A1.3 falsified_calibration. Taxonomy version 1.0.0. Labels per labels_schema_v1.0.0. Injection point IP-D (post-hoc on recorded data) for every episode.
 
+Status (Nov 28, 2026): delivered and frozen. Two later facts affect how it is read. The physical track is built on ME-2's Sept 4 runs, which ME-2 has since scrapped without a stated reason. Twin v1.0.0, used for the rebanding mentioned below, does not match the current rig (see `../twin/README.md`). A proposed taxonomy v1.1.0 (Week 10) adds two codes and leaves A1 unchanged.
+
 ## Layout
 
 ```
@@ -56,7 +58,11 @@ A1.2 severity depends on applied load by construction. At zero load the deviatio
 
 `severity` is banded against the sensor-limited sigma of 0.002 kg. `severity_twin_linear` is banded against the empirical clean residual of the provisional linear twin, 0.0144 kg.
 
-The gap between those two numbers is the main finding of this week. Within-run residual (sensor noise) is 0.0005 kg. Between-run residual (model error) is 0.0144 kg, and it is systematic in applied load: +0.018 to +0.028 kg at 0.25 kg, -0.014 kg at 0 kg, near zero at 1.0 kg. The load-cell response is concave and a linear twin cannot represent it. Consequence: against the current twin every attack in this package is S0 or S1, including the +0.020 kg offset that sits 10 sigma above sensor noise. A quadratic or piecewise twin would close most of that gap and is recommended to ME-1 and ME-2.
+The gap between those two numbers was the main finding of this week. Within-run residual (sensor noise) is 0.0005 kg. Between-run residual (model error) is 0.0144 kg, and it is systematic in applied load: +0.018 to +0.028 kg at 0.25 kg, -0.014 kg at 0 kg, near zero at 1.0 kg. Consequence: against this provisional twin every attack in this package is S0 or S1, including the +0.020 kg offset that sits 10 sigma above sensor noise.
+
+Correction. The systematic residual was first read here as a concave load-cell response, with a quadratic twin recommended to ME-1 and ME-2. Both are superseded. The residual is a load-mass labeling error: it varies with load level but barely with position, while a cell nonlinearity would track the load each cell carries, and the nominal 0.25 kg mass reads as about 0.2845 kg on all nine of its runs. Twin v1.0.0 (`FA2026-CpE1/twin/`) is linear in true mass with a per-level mass calibration and reaches 0.0055 kg held out. Do not add a nonlinear term without new evidence. The twin is a CpE deliverable, now owned by CpE-2. A rebanding of these episodes against twin v1.0.0 is in `w05_twin_v1_vs_week4_severity.csv`. The physical sidecars still carry the old concave wording in `parameters.severity_note`. They are left unchanged so the manifest checksums stay valid.
+
+Label definitions, worked examples and known labeling issues (non-unique episode_id, the -PHY suffix, missing episode_elapsed_ms on A1.3, 503 boundary rows banded one level high) are in the Week 4 Label Definitions and Examples document.
 
 ## CpE-2 flat format
 
@@ -66,4 +72,8 @@ The gap between those two numbers is the main finding of this week. Within-run r
 
 Independent pass, separate process from the generator: every packet-track record decrypts and passes HMAC (7,176 of 7,176); every attacked record differs from its clean source only in the target channel; `deviation_abs` equals transmitted minus ground truth on all 112,956 attack records; `severity` and `severity_twin_linear` recompute correctly on all of them; zero-input invariance holds on every A1.2 record at zero load; clean physical records conserve counts exactly; all nine required label fields and all required sidecar fields are present; every sidecar SHA-256 matches its CSV.
 
-Generator: `build_week4.py` (session scratch, reuses the Week 3 crypto helpers).
+Generator: `build_week4.py`. The original generator lived in a session scratch folder and was lost. This
+reconstruction (Nov 30, 2026) rebuilds all 26 episode CSVs and the CpE-2 flat file, and all 27 match the
+SHA-256 values in `w04_manifest.json` byte for byte. The method it recovered is documented at the top of the
+script. `--fix-severity` writes correct bands for the 503 rows described above, which changes only their
+`severity` field. Run it from this folder: `python3 build_week4.py` (output goes to `rebuild/`, which git ignores).
