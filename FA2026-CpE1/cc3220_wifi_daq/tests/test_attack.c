@@ -91,20 +91,301 @@ static void test_setmode_switches_slots(void)
     CHECK(Attack_generation() != g0, "generation reverted");
 }
 
-static void test_truth_line_stub(void)
+static void setup(AttackMode m, uint8_t cell, int32_t off, float sc, int32_t thr)
 {
-    char out[8] = "xxxxxxx";
+    AttackConfig cfg;
+
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.mode = m;
+    cfg.cell = cell;
+    cfg.offset_counts = off;
+    cfg.scale = sc;
+    cfg.event_threshold_counts = thr;
+    Attack_init(&cfg);
+}
+
+/* Only l1/l2 of the selected cell may differ; everything else is identical. */
+static int othersUntouched(const DT_Batch *o, const DT_Batch *n, unsigned cell)
+{
+    DT_Batch x = *n;
+    unsigned i;
+
+    for (i = 0; i < o->n; ++i) {
+        if (cell == 0u) { x.s[i].l1 = o->s[i].l1; } else { x.s[i].l2 = o->s[i].l2; }
+    }
+    return memcmp(o, &x, sizeof(DT_Batch)) == 0;
+}
+
+static void test_offset_adds_constant(void)
+{
+    DT_Batch o;
+    unsigned i;
+    int ok = 1;
+
+    fillTypical(&o);
+    b = o;
+    setup(ATK_OFFSET, 0u, 50000, 0.0f, 0);
+    Attack_apply(&b);
+    for (i = 0; i < o.n; ++i) {
+        ok = ok && (b.s[i].l1 == o.s[i].l1 + 50000);
+    }
+    CHECK(ok, "offset l1 not raised by exactly 50000");
+    CHECK(othersUntouched(&o, &b, 0u), "offset touched l2/flags/other fields");
+}
+
+static void test_offset_cell1_only(void)
+{
+    DT_Batch o;
+
+    fillTypical(&o);
+    b = o;
+    setup(ATK_OFFSET, 1u, -70, 0.0f, 0);
+    Attack_apply(&b);
+    CHECK(b.s[3].l2 == o.s[3].l2 - 70, "offset cell1 l2");
+    CHECK(othersUntouched(&o, &b, 1u), "offset cell1 touched other fields");
+}
+
+static void test_offset_clamps(void)
+{
+    DT_Batch o;
+
+    fillTypical(&o);
+    b = o;
+    setup(ATK_OFFSET, 0u, INT32_MAX, 0.0f, 0);
+    Attack_apply(&b);
+    CHECK(b.s[0].l1 == INT32_MAX, "offset +clamp wrapped");
+    b = o;
+    b.s[0].l1 = -1000;
+    setup(ATK_OFFSET, 0u, INT32_MIN, 0.0f, 0);
+    Attack_apply(&b);
+    CHECK(b.s[0].l1 == INT32_MIN, "offset -clamp wrapped");
+}
+
+static void test_scale_multiplies(void)
+{
+    DT_Batch o;
+    unsigned i;
+    int ok = 1;
+
+    fillTypical(&o);
+    b = o;
+    setup(ATK_SCALE, 1u, 0, 1.1f, 0);
+    Attack_apply(&b);
+    for (i = 0; i < o.n; ++i) {
+        ok = ok && (b.s[i].l2 == (int32_t)(o.s[i].l2 * 1.1f));
+    }
+    CHECK(ok, "scale l2 mismatch");
+    CHECK(othersUntouched(&o, &b, 1u), "scale touched other fields");
+}
+
+static void test_scale_clamps(void)
+{
+    DT_Batch o;
+
+    fillTypical(&o);
+    b = o;
+    setup(ATK_SCALE, 0u, 0, 1000000.0f, 0);
+    Attack_apply(&b);
+    CHECK(b.s[0].l1 == INT32_MAX, "scale +clamp");
+    b = o;
+    setup(ATK_SCALE, 0u, 0, -1000000.0f, 0);
+    Attack_apply(&b);
+    CHECK(b.s[0].l1 == INT32_MIN, "scale -clamp");
+}
+
+static void test_drift_grows_per_batch(void)
+{
+    DT_Batch o;
+    int k;
+
+    fillTypical(&o);
+    setup(ATK_DRIFT, 0u, 1000, 0.0f, 0);
+    for (k = 1; k <= 3; ++k) {
+        b = o;
+        Attack_apply(&b);
+        CHECK(b.s[5].l1 == o.s[5].l1 + 1000 * k, "drift step");
+        CHECK(othersUntouched(&o, &b, 0u), "drift touched other fields");
+    }
+}
+
+static void test_drift_resets_on_setmode(void)
+{
+    DT_Batch o;
+    AttackConfig cfg;
+
+    fillTypical(&o);
+    setup(ATK_DRIFT, 0u, 1000, 0.0f, 0);
+    b = o; Attack_apply(&b);
+    b = o; Attack_apply(&b);
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.mode = ATK_DRIFT;
+    cfg.offset_counts = 1000;
+    Attack_setMode(&cfg);
+    b = o; Attack_apply(&b);
+    CHECK(b.s[5].l1 == o.s[5].l1 + 1000, "drift not reset after setMode");
+}
+
+static void test_drift_clamps(void)
+{
+    DT_Batch o;
+
+    fillTypical(&o);
+    setup(ATK_DRIFT, 0u, INT32_MAX, 0.0f, 0);
+    b = o; Attack_apply(&b);
+    b = o; Attack_apply(&b);
+    b = o; Attack_apply(&b);
+    CHECK(b.s[0].l1 == INT32_MAX, "drift clamp wrapped");
+}
+
+static void test_suppress_holds_on_event(void)
+{
+    DT_Batch o;
+    unsigned i;
+    int ok = 1;
+
+    fillTypical(&o);
+    for (i = 0; i < o.n; ++i) {
+        o.s[i].l1 = 1000;
+        o.s[i].flags &= (uint8_t)~DT_SAMPLE_MOTOR_ON;
+    }
+    o.s[10].l1 = 1000 + 5000;  /* event */
+    b = o;
+    setup(ATK_SUPPRESS, 0u, 0, 0.0f, 3000);
+    Attack_apply(&b);
+    for (i = 0; i < o.n; ++i) {
+        ok = ok && (b.s[i].l1 == 1000);
+    }
+    CHECK(ok, "suppress did not hold first sample");
+    CHECK(othersUntouched(&o, &b, 0u), "suppress touched other fields");
+
+    o.s[10].l1 = 1000 + 100;  /* no event */
+    b = o;
+    Attack_apply(&b);
+    CHECK(memcmp(&o, &b, sizeof(o)) == 0, "suppress altered a quiet batch");
+}
+
+static void test_suppress_threshold_edges(void)
+{
+    DT_Batch o;
+    unsigned i;
+
+    fillTypical(&o);
+    for (i = 0; i < o.n; ++i) {
+        o.s[i].l1 = 1000;
+        o.s[i].flags &= (uint8_t)~DT_SAMPLE_MOTOR_ON;
+    }
+    setup(ATK_SUPPRESS, 0u, 0, 0.0f, 3000);
+    o.s[4].l1 = 1000 + 3000;  /* exactly threshold: event */
+    b = o;
+    Attack_apply(&b);
+    CHECK(b.s[4].l1 == 1000, "deviation == threshold not held");
+    o.s[4].l1 = 1000 - 3000;  /* negative direction */
+    b = o;
+    Attack_apply(&b);
+    CHECK(b.s[4].l1 == 1000, "negative deviation == threshold not held");
+    o.s[4].l1 = 1000 + 2999;
+    b = o;
+    Attack_apply(&b);
+    CHECK(b.s[4].l1 == 1000 + 2999, "deviation == threshold-1 was held");
+}
+
+static void test_suppress_motor_on_triggers(void)
+{
+    DT_Batch o;
+    unsigned i;
+
+    fillTypical(&o);
+    for (i = 0; i < o.n; ++i) {
+        o.s[i].l1 = 1000 + (int32_t)i;  /* tiny deviation */
+        o.s[i].flags &= (uint8_t)~DT_SAMPLE_MOTOR_ON;
+    }
+    setup(ATK_SUPPRESS, 0u, 0, 0.0f, 100000);
+    b = o;
+    Attack_apply(&b);
+    CHECK(memcmp(&o, &b, sizeof(o)) == 0, "quiet batch changed");
+    o.s[o.n - 1u].flags |= DT_SAMPLE_MOTOR_ON;
+    b = o;
+    Attack_apply(&b);
+    CHECK(b.s[o.n - 1u].l1 == 1000, "MOTOR_ON did not trigger suppress");
+}
+
+static void test_bad_cell_passthrough(void)
+{
+    DT_Batch o;
+
+    fillTypical(&o);
+    b = o;
+    setup(ATK_OFFSET, 2u, 500, 0.0f, 0);
+    Attack_apply(&b);
+    CHECK(memcmp(&o, &b, sizeof(o)) == 0, "cell 2 changed the batch");
+}
+
+static void test_truthline(void)
+{
+    char out[96];
+    int n;
 
     fillTypical(&b);
-    CHECK(Attack_truthLine(&b, out, sizeof(out)) == 0, "truthLine stub return");
-    CHECK(out[0] == '\0', "truthLine stub not empty");
+    setup(ATK_OFFSET, 1u, 50000, 0.0f, 0);
+    Attack_apply(&b);
+    n = Attack_truthLine(&b, out, sizeof(out));
+    CHECK(strcmp(out, "ATK mode=offset seq=41 cell=1 param=50000") == 0, "truth offset");
+    CHECK(n == (int)strlen(out), "truth offset length");
+
+    fillTypical(&b);
+    setup(ATK_SCALE, 0u, 0, 1.1f, 0);
+    Attack_apply(&b);
+    Attack_truthLine(&b, out, sizeof(out));
+    CHECK(strcmp(out, "ATK mode=scale seq=41 cell=0 param=1.100") == 0, "truth scale");
+
+    fillTypical(&b);
+    setup(ATK_SCALE, 0u, 0, -0.5f, 0);
+    Attack_apply(&b);
+    Attack_truthLine(&b, out, sizeof(out));
+    CHECK(strcmp(out, "ATK mode=scale seq=41 cell=0 param=-0.500") == 0, "truth neg scale");
+
+    fillTypical(&b);
+    setup(ATK_DRIFT, 0u, 1000, 0.0f, 0);
+    Attack_apply(&b);
+    Attack_apply(&b);
+    Attack_truthLine(&b, out, sizeof(out));
+    CHECK(strcmp(out, "ATK mode=drift seq=41 cell=0 param=2000") == 0, "truth drift");
+
+    fillTypical(&b);
+    setup(ATK_SUPPRESS, 0u, 0, 0.0f, 3000);
+    Attack_apply(&b);
+    Attack_truthLine(&b, out, sizeof(out));
+    CHECK(strcmp(out, "ATK mode=suppress seq=41 cell=0 param=3000") == 0, "truth suppress");
+
+    fillTypical(&b);
+    setup(ATK_OFF, 0u, 0, 0.0f, 0);
+    Attack_apply(&b);
+    CHECK(Attack_truthLine(&b, out, sizeof(out)) == 0 && out[0] == '\0', "truth off");
+
+    setup(ATK_OFFSET, 0u, 5, 0.0f, 0);
+    fillTypical(&b);
+    Attack_apply(&b);
+    CHECK(Attack_truthLine(&b, out, 12u) >= 12, "truth truncation return");
+    CHECK(strlen(out) == 11u, "truth truncation terminated");
 }
 
 int main(void)
 {
     test_off_is_identity();
     test_setmode_switches_slots();
-    test_truth_line_stub();
+    test_offset_adds_constant();
+    test_offset_cell1_only();
+    test_offset_clamps();
+    test_scale_multiplies();
+    test_scale_clamps();
+    test_drift_grows_per_batch();
+    test_drift_resets_on_setmode();
+    test_drift_clamps();
+    test_suppress_holds_on_event();
+    test_suppress_threshold_edges();
+    test_suppress_motor_on_triggers();
+    test_bad_cell_passthrough();
+    test_truthline();
     if (fails == 0) {
         puts("test_attack: all passed");
     }

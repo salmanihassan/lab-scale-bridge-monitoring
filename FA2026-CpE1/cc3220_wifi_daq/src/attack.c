@@ -2,14 +2,16 @@
  * Attack injection state. Two config slots and a generation word make the
  * switch atomic for the reader: Attack_setMode() fills the inactive slot, then
  * publishes it with one 32-bit store of the generation (low bit = active slot).
- * Attack_apply() reads the generation once and works on a local copy of that
- * slot, so a batch never sees a half-written or mixed config.
+ * Attack_apply() copies the active slot into a local, seqlock style, and
+ * retries if the generation moved, so a batch never sees a half-written or
+ * mixed config.
  *
  * Single writer: only one task may call Attack_setMode(), otherwise two
  * callers could fill the same inactive slot.
  */
 #include "attack.h"
 
+#include <stdio.h>
 #include <string.h>
 
 /* volatile orders only against other volatile accesses; the slots are plain,
@@ -19,6 +21,19 @@
 static AttackConfig s_slot[2];
 static volatile uint32_t s_gen;  /* zero: slot 0, mode ATK_OFF */
 
+/* Publisher-side state, touched only by Attack_apply/Attack_truthLine (and
+ * Attack_init before the publisher starts). */
+static int64_t  s_driftAcc;      /* offset accumulated for drift, int32 range */
+static uint32_t s_driftGen;      /* generation the accumulator belongs to */
+
+/* What the most recent Attack_apply did; Attack_truthLine reports this. */
+typedef struct {
+    AttackConfig cfg;            /* snapshot used by that apply */
+    int32_t      param;          /* value applied (offset, drift acc, threshold) */
+    uint8_t      valid;          /* 0 until a batch has been processed */
+} AttackOutcome;
+static AttackOutcome s_last;
+
 void Attack_init(const AttackConfig *cfg)
 {
     /* Runs before the publisher starts, so plain stores are enough. */
@@ -27,6 +42,9 @@ void Attack_init(const AttackConfig *cfg)
         s_slot[0] = *cfg;
     }
     s_gen = 0u;
+    s_driftAcc = 0;
+    s_driftGen = 0u;
+    memset(&s_last, 0, sizeof(s_last));
 }
 
 void Attack_setMode(const AttackConfig *cfg)
@@ -54,27 +72,183 @@ uint32_t Attack_generation(void)
     return s_gen;
 }
 
-void Attack_apply(DT_Batch *b)
+static int32_t clamp64(int64_t v)
 {
-    const uint32_t gen = s_gen;
-    AttackConfig cfg;
+    if (v > INT32_MAX) {
+        return INT32_MAX;
+    }
+    if (v < INT32_MIN) {
+        return INT32_MIN;
+    }
+    return (int32_t)v;
+}
 
-    /* Single writer means at most one setMode per apply; a second one during
-     * this snapshot could tear it. */
-    ATK_COMPILER_BARRIER();  /* read the generation before the slot */
-    cfg = s_slot[gen & 1u];
+static int32_t scaleCount(int32_t v, float scale)
+{
+    const float f = (float)v * scale;
 
-    if ((b == NULL) || (cfg.mode == ATK_OFF)) {
+    /* Out-of-range float to int is undefined; also rejects NaN. */
+    if (!(f < 2147483648.0f)) {
+        return (f > 0.0f) ? INT32_MAX : 0;
+    }
+    if (f <= -2147483648.0f) {
+        return INT32_MIN;
+    }
+    return (int32_t)f;
+}
+
+static int32_t *cellPtr(DT_Sample *s, uint8_t cell)
+{
+    return (cell == 0u) ? &s->l1 : &s->l2;
+}
+
+static void addToCell(DT_Batch *b, uint8_t cell, int32_t add)
+{
+    unsigned i;
+
+    for (i = 0; i < b->n; ++i) {
+        int32_t *v = cellPtr(&b->s[i], cell);
+
+        *v = clamp64((int64_t)*v + (int64_t)add);
+    }
+}
+
+static void suppressCell(DT_Batch *b, uint8_t cell, int32_t threshold)
+{
+    unsigned i;
+    int event = 0;
+    int32_t first;
+
+    if (b->n == 0u) {
         return;
     }
-    /* Transforms for the other modes are added later. */
+    first = *cellPtr(&b->s[0], cell);
+    for (i = 0; i < b->n; ++i) {
+        int64_t dev = (int64_t)*cellPtr(&b->s[i], cell) - (int64_t)first;
+
+        if (dev < 0) {
+            dev = -dev;
+        }
+        if ((dev >= (int64_t)threshold) ||
+            ((b->s[i].flags & DT_SAMPLE_MOTOR_ON) != 0u)) {
+            event = 1;
+            break;
+        }
+    }
+    if (event) {
+        for (i = 0; i < b->n; ++i) {
+            *cellPtr(&b->s[i], cell) = first;
+        }
+    }
+}
+
+void Attack_apply(DT_Batch *b)
+{
+    uint32_t gen;
+    uint32_t again;
+    AttackConfig cfg;
+    int32_t param = 0;
+    unsigned i;
+
+    /* Seqlock-style snapshot. Two setMode calls can land during one copy and
+     * recycle the slot being read, so re-read the generation afterwards and
+     * retry if it moved. */
+    do {
+        gen = s_gen;
+        ATK_COMPILER_BARRIER();  /* read the generation before the slot */
+        cfg = s_slot[gen & 1u];
+        ATK_COMPILER_BARRIER();  /* finish the slot copy before re-reading */
+        again = s_gen;
+    } while (again != gen);
+
+    /* A new generation restarts drift, so setMode need not touch our state. */
+    if (gen != s_driftGen) {
+        s_driftGen = gen;
+        s_driftAcc = 0;
+    }
+
+    s_last.cfg = cfg;
+    s_last.param = 0;
+    s_last.valid = 1u;
+
+    if ((b == NULL) || (cfg.cell > 1u)) {
+        s_last.cfg.mode = ATK_OFF;
+        return;
+    }
+
+    switch (cfg.mode) {
+    case ATK_OFFSET:
+        param = cfg.offset_counts;
+        addToCell(b, cfg.cell, param);
+        break;
+    case ATK_SCALE:
+        for (i = 0; i < b->n; ++i) {
+            int32_t *v = cellPtr(&b->s[i], cfg.cell);
+
+            *v = scaleCount(*v, cfg.scale);
+        }
+        break;
+    case ATK_DRIFT:
+        s_driftAcc += cfg.offset_counts;
+        s_driftAcc = clamp64(s_driftAcc);
+        param = (int32_t)s_driftAcc;
+        addToCell(b, cfg.cell, param);
+        break;
+    case ATK_SUPPRESS:
+        param = cfg.event_threshold_counts;
+        suppressCell(b, cfg.cell, param);
+        break;
+    default:
+        /* off, or modes not handled yet: leave the batch alone */
+        s_last.cfg.mode = ATK_OFF;
+        break;
+    }
+    s_last.param = param;
+}
+
+static const char *modeName(AttackMode m)
+{
+    switch (m) {
+    case ATK_OFFSET:   return "offset";
+    case ATK_SCALE:    return "scale";
+    case ATK_FREEZE:   return "freeze";
+    case ATK_REPLAY:   return "replay";
+    case ATK_DRIFT:    return "drift";
+    case ATK_SUPPRESS: return "suppress";
+    default:           return "off";
+    }
 }
 
 int Attack_truthLine(const DT_Batch *b, char *out, size_t cap)
 {
-    (void)b;
-    if ((out != NULL) && (cap > 0u)) {
-        out[0] = '\0';
+    const AttackMode m = s_last.cfg.mode;
+    const unsigned long seq = (b != NULL) ? (unsigned long)b->seq : 0ul;
+
+    if ((out == NULL) || (cap == 0u)) {
+        return -1;
     }
-    return 0;
+    if ((!s_last.valid) || (m == ATK_OFF)) {
+        out[0] = '\0';
+        return 0;
+    }
+    if (m == ATK_SCALE) {
+        /* Fixed point: no float printf on the firmware. */
+        float k = s_last.cfg.scale * 1000.0f;
+        long milli;
+        const char *sign = "";
+
+        if (!(k < 1.0e9f)) { k = 1.0e9f; }
+        if (!(k > -1.0e9f)) { k = -1.0e9f; }
+        milli = (long)((k < 0.0f) ? (k - 0.5f) : (k + 0.5f));
+        if (milli < 0) {
+            sign = "-";
+            milli = -milli;
+        }
+        return snprintf(out, cap, "ATK mode=scale seq=%lu cell=%u param=%s%ld.%03ld",
+                        seq, (unsigned)s_last.cfg.cell, sign,
+                        milli / 1000L, milli % 1000L);
+    }
+    return snprintf(out, cap, "ATK mode=%s seq=%lu cell=%u param=%ld",
+                    modeName(m), seq, (unsigned)s_last.cfg.cell,
+                    (long)s_last.param);
 }
