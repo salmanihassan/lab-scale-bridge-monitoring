@@ -31,8 +31,18 @@ typedef struct {
     AttackConfig cfg;            /* snapshot used by that apply */
     int32_t      param;          /* value applied (offset, drift acc, threshold) */
     uint8_t      valid;          /* 0 until a batch has been processed */
+    uint8_t      notArmed;       /* freeze/replay requested, no healthy window yet */
 } AttackOutcome;
 static AttackOutcome s_last;
+
+/* Healthy window: one batch of honest load values, captured on every apply
+ * whose snapshot mode is ATK_OFF. Publisher-owned: Attack_setMode never
+ * touches it, only Attack_init (before the publisher starts) clears it. */
+static struct {
+    int32_t  l1[DT_BATCH_SAMPLES];
+    int32_t  l2[DT_BATCH_SAMPLES];
+    unsigned n;                  /* stored_n; armed only when > 0 */
+} s_win;
 
 void Attack_init(const AttackConfig *cfg)
 {
@@ -45,6 +55,7 @@ void Attack_init(const AttackConfig *cfg)
     s_driftAcc = 0;
     s_driftGen = 0u;
     memset(&s_last, 0, sizeof(s_last));
+    memset(&s_win, 0, sizeof(s_win));
 }
 
 void Attack_setMode(const AttackConfig *cfg)
@@ -171,6 +182,18 @@ void Attack_apply(DT_Batch *b)
     s_last.cfg = cfg;
     s_last.param = 0;
     s_last.valid = 1u;
+    s_last.notArmed = 0u;
+
+    /* Capture only reads the batch, so ATK_OFF stays byte-identical. */
+    if ((cfg.mode == ATK_OFF) && (b != NULL) && (b->n > 0u)) {
+        const unsigned n = (b->n < DT_BATCH_SAMPLES) ? b->n : DT_BATCH_SAMPLES;
+
+        for (i = 0; i < n; ++i) {
+            s_win.l1[i] = b->s[i].l1;
+            s_win.l2[i] = b->s[i].l2;
+        }
+        s_win.n = n;
+    }
 
     if ((b == NULL) || (cfg.cell > 1u)) {
         s_last.cfg.mode = ATK_OFF;
@@ -201,6 +224,29 @@ void Attack_apply(DT_Batch *b)
             s_last.cfg.mode = ATK_OFF;  /* quiet batch passed through: not attacked */
         }
         break;
+    case ATK_FREEZE:
+    case ATK_REPLAY: {
+        const int32_t *win = (cfg.cell == 0u) ? s_win.l1 : s_win.l2;
+
+        if (s_win.n == 0u) {
+            s_last.notArmed = 1u;  /* pass through, but record the attempt */
+            break;
+        }
+        if (cfg.mode == ATK_FREEZE) {
+            /* param: the frozen value */
+            param = win[s_win.n - 1u];
+            for (i = 0; i < b->n; ++i) {
+                *cellPtr(&b->s[i], cfg.cell) = param;
+            }
+        } else {
+            /* param: stored_n, the length of the replayed window */
+            param = (int32_t)s_win.n;
+            for (i = 0; i < b->n; ++i) {
+                *cellPtr(&b->s[i], cfg.cell) = win[i % s_win.n];
+            }
+        }
+        break;
+    }
     default:
         /* off, or modes not handled yet: leave the batch alone */
         s_last.cfg.mode = ATK_OFF;
@@ -233,6 +279,10 @@ int Attack_truthLine(const DT_Batch *b, char *out, size_t cap)
     if ((!s_last.valid) || (m == ATK_OFF)) {
         out[0] = '\0';
         return 0;
+    }
+    if (s_last.notArmed) {
+        return snprintf(out, cap, "ATK mode=%s seq=%lu cell=%u not_armed",
+                        modeName(m), seq, (unsigned)s_last.cfg.cell);
     }
     if (m == ATK_SCALE) {
         /* Fixed point: no float printf on the firmware. */
