@@ -44,6 +44,11 @@ AttackMode Attack_currentMode(void);
 /* Changes whenever Attack_setMode() publishes a new config. */
 uint32_t Attack_generation(void);
 
+/* Reads the active config. Call only from the single Attack_setMode() writer
+ * (so the active slot is stable under the caller), e.g. to skip re-publishing
+ * a command identical to the one already running. */
+AttackConfig Attack_activeConfig(void);
+
 /* Alters the batch in place per the active config. ATK_OFF leaves it untouched. */
 void Attack_apply(DT_Batch *b);
 

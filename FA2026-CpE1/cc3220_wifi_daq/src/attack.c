@@ -36,13 +36,35 @@ typedef struct {
 static AttackOutcome s_last;
 
 /* Healthy window: one batch of honest load values, captured on every apply
- * whose snapshot mode is ATK_OFF. Publisher-owned: Attack_setMode never
- * touches it, only Attack_init (before the publisher starts) clears it. */
+ * whose snapshot mode is ATK_OFF, and also on the first freeze/replay pass
+ * while no window exists yet (that batch goes out honest, the next is attacked).
+ * new1/new2 keep each sample's L1_NEW/L2_NEW bit so replay can restore the
+ * cell's NEW flag per sample instead of inventing one. Publisher-owned:
+ * Attack_setMode never touches it, only Attack_init (before the publisher
+ * starts) clears it. */
 static struct {
     int32_t  l1[DT_BATCH_SAMPLES];
     int32_t  l2[DT_BATCH_SAMPLES];
+    uint8_t  new1[DT_BATCH_SAMPLES];   /* DT_SAMPLE_L1_NEW bit per stored sample */
+    uint8_t  new2[DT_BATCH_SAMPLES];   /* DT_SAMPLE_L2_NEW bit per stored sample */
     unsigned n;                  /* stored_n; armed only when > 0 */
 } s_win;
+
+/* Copies a batch's load values and NEW bits into the healthy window. Only
+ * reads b, so an ATK_OFF (or not-yet-armed) batch stays byte-identical. */
+static void captureWindow(const DT_Batch *b)
+{
+    const unsigned n = (b->n < DT_BATCH_SAMPLES) ? b->n : DT_BATCH_SAMPLES;
+    unsigned i;
+
+    for (i = 0; i < n; ++i) {
+        s_win.l1[i] = b->s[i].l1;
+        s_win.l2[i] = b->s[i].l2;
+        s_win.new1[i] = (uint8_t)(b->s[i].flags & DT_SAMPLE_L1_NEW);
+        s_win.new2[i] = (uint8_t)(b->s[i].flags & DT_SAMPLE_L2_NEW);
+    }
+    s_win.n = n;
+}
 
 void Attack_init(const AttackConfig *cfg)
 {
@@ -81,6 +103,20 @@ AttackMode Attack_currentMode(void)
 uint32_t Attack_generation(void)
 {
     return s_gen;
+}
+
+/* Returns the active config. Safe to call from the single Attack_setMode
+ * writer (e.g. the command callback): that caller is the only writer, so the
+ * active slot cannot change under it, and it uses this to drop a command that
+ * matches what is already running instead of re-publishing it. */
+AttackConfig Attack_activeConfig(void)
+{
+    const uint32_t gen = s_gen;
+    AttackConfig c;
+
+    ATK_COMPILER_BARRIER();
+    c = s_slot[gen & 1u];
+    return c;
 }
 
 static int32_t clamp64(int64_t v)
@@ -186,13 +222,7 @@ void Attack_apply(DT_Batch *b)
 
     /* Capture only reads the batch, so ATK_OFF stays byte-identical. */
     if ((cfg.mode == ATK_OFF) && (b != NULL) && (b->n > 0u)) {
-        const unsigned n = (b->n < DT_BATCH_SAMPLES) ? b->n : DT_BATCH_SAMPLES;
-
-        for (i = 0; i < n; ++i) {
-            s_win.l1[i] = b->s[i].l1;
-            s_win.l2[i] = b->s[i].l2;
-        }
-        s_win.n = n;
+        captureWindow(b);
     }
 
     if ((b == NULL) || (cfg.cell > 1u)) {
@@ -229,20 +259,33 @@ void Attack_apply(DT_Batch *b)
         const int32_t *win = (cfg.cell == 0u) ? s_win.l1 : s_win.l2;
 
         if (s_win.n == 0u) {
-            s_last.notArmed = 1u;  /* pass through, but record the attempt */
+            /* No healthy window yet: capture this batch and let it pass through
+             * honest, labelled not_armed. The next batch is attacked. */
+            if (b->n > 0u) {
+                captureWindow(b);
+            }
+            s_last.notArmed = 1u;
             break;
         }
         if (cfg.mode == ATK_FREEZE) {
-            /* param: the frozen value */
+            /* param: the frozen value. Freeze leaves the NEW bits live. */
             param = win[s_win.n - 1u];
             for (i = 0; i < b->n; ++i) {
                 *cellPtr(&b->s[i], cfg.cell) = param;
             }
         } else {
-            /* param: stored_n, the length of the replayed window */
+            /* param: stored_n, the length of the replayed window. Replay also
+             * restores the cell's NEW bit per sample so values change only on
+             * samples the window marked new; validity bits stay live. */
+            const uint8_t *wn = (cfg.cell == 0u) ? s_win.new1 : s_win.new2;
+            const uint8_t newBit = (cfg.cell == 0u) ? DT_SAMPLE_L1_NEW : DT_SAMPLE_L2_NEW;
+
             param = (int32_t)s_win.n;
             for (i = 0; i < b->n; ++i) {
-                *cellPtr(&b->s[i], cfg.cell) = win[i % s_win.n];
+                const unsigned j = i % s_win.n;
+
+                *cellPtr(&b->s[i], cfg.cell) = win[j];
+                b->s[i].flags = (uint8_t)((b->s[i].flags & (uint8_t)~newBit) | wn[j]);
             }
         }
         break;
