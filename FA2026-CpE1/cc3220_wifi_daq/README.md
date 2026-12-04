@@ -28,7 +28,7 @@ Nothing has been run on hardware since Nov 5.
 - The C code passes a syntax check against the real SDK 7.10 headers, with TLS on and off and the motor on and off, with no errors or warnings.
 - The HMAC code matches all RFC 4231 test vectors, and packets signed by the C code verify in Python.
 - The host tests pass: every receiver verdict, the capture replay tests, plus full round trips through Mosquitto 2.0.18 for stage 2a and stage 2b.
-- The security self-test stops 8 of 8 attacker moves against the stage 2b broker (5 of 5 for stage 2a).
+- The security self-test stops 9 of 9 attacker moves against the stage 2b broker (6 of 6 for stage 2a).
 
 ## How the link is protected
 
@@ -334,10 +334,12 @@ For the attack write-up the project models two different attackers. Each attack 
 
 | Attack | Actor | Where it runs | What catches it |
 |---|---|---|---|
-| offset, scale, freeze, replay, drift, suppress | Compromised node | This firmware, on the board | Nothing in the receiver. The packets are signed correctly, so they are accepted. Only the twin residual or the AI model can flag them |
-| tamper, replay_exact, delay, drop | Network attacker | A relay, `host/dt_attack_relay.py` (not built yet) | The receiver's signature, replay and freshness checks |
+| offset, scale, freeze, replay, drift, suppress | Compromised node (holds the key) | This firmware, on the board | Nothing in the receiver. The packets are signed correctly, so they are accepted. Only the twin residual or the AI model can flag them |
+| tamper, drop, delay, burst | Network attacker (no key) | A relay, `host/dt_attack_relay.py` (not built yet) | The receiver's signature, replay and freshness checks |
 
-A board with the key can sign any values, so its attacks cannot be caught by the signature. A relay does not have the key, so it can only change, repeat, hold back or discard packets that are already signed.
+The split follows which attacks need the HMAC key. CpE-2's `FA2026-CpE2/demo_live/mitm_relay.py` is a key-holding MITM relay that demonstrates both classes. Its re-signing modes (offset, scale, freeze, replay, freshreplay, fault) alter a reading and sign the result, so they only work with the key; under this project's framing that is the **compromised-node** actor, which we model on the board rather than in a relay. Its transit modes (tamper, drop, delay, burst) change, drop, hold or reorder already-signed packets without the key, which is the **network** actor.
+
+A board with the key can sign any values, so its attacks cannot be caught by the signature. The planned keyless relay `host/dt_attack_relay.py` does not have the key, so it is limited to the transit moves above: changing, repeating, holding back or discarding packets that are already signed. (A relay that is given the key, like `mitm_relay.py`, can also re-sign, but that is the same capability as the compromised node and is covered here by the board modes.)
 
 **Board modes.** The attack changes the load-cell values before the batch is encoded and signed. `cell` is 0 or 1.
 
@@ -351,7 +353,7 @@ A board with the key can sign any values, so its attacks cannot be caught by the
 | `replay` | none | Repeats the last healthy batch's values for the cell |
 | `suppress` | threshold in counts | Flattens a batch to its first value if it moves by the threshold or more, or the motor is on. Quiet batches pass through |
 
-`freeze` and `replay` need a healthy batch (one sent with mode `off`) to copy. If there is none yet, the batch passes through unaltered and the truth line says `not_armed`.
+`freeze` and `replay` need a healthy batch to copy. If none has been captured yet (no `off` batch has gone out, and this is the first `freeze`/`replay` batch), that first batch is captured and passed through unaltered, with the truth line `not_armed`; the **next** batch is attacked. So a build-time `freeze` or `replay` default arms after one batch, and a live `freeze`/`replay` command with no prior healthy window arms on its second batch.
 
 **Pick a default at build time.** One mode per build, as in "Driving the motor":
 
@@ -361,7 +363,7 @@ A board with the key can sign any values, so its attacks cannot be caught by the
 
 The other macros are `DT_ATTACK_SCALE` and `DT_ATTACK_EVENT_THRESHOLD`. Without `DT_ATTACK_MODE` the build is `ATK_OFF`.
 
-**Switch live.** The board subscribes to `bridge/CC3220SF_NODE_01/attack_cmd`. Only the demo user `dt_operator` can write it. Its password is in `host\secrets\keys.json` under `mqtt_users`. Commands are ASCII, comma separated, no spaces:
+**Switch live.** This is off unless the firmware is built with `EXTRA_DEFS="-DDT_ATTACK_CONTROL=1"`. A default build never subscribes to `attack_cmd`, so a stale retained command cannot reach an honest run; only the build-time default (`DT_ATTACK_MODE`) applies there. With the control channel built in, the board subscribes to `bridge/CC3220SF_NODE_01/attack_cmd`. Two users can write that topic: the demo operator `dt_operator` (whose password is in `host\secrets\keys.json` under `mqtt_users`) and the board itself, because its publish rule is `write bridge/CC3220SF_NODE_01/#`. The receiver cannot. Commands are ASCII, comma separated, no spaces:
 
 ```text
 off
@@ -373,15 +375,19 @@ suppress,<cell>,<int>   freeze,<cell>          replay,<cell>
 mosquitto_pub -h 127.0.0.1 -p 8883 --cafile host\secrets\ca.crt -u dt_operator -P <password> -t bridge/CC3220SF_NODE_01/attack_cmd -r -m "offset,0,50000"
 ```
 
-Add `-r` as shown so the command is retained: the board applies it again after a reconnect or reboot. Publish a retained `off` to clear it. A malformed command is ignored and the console says so. For stage 2a use port 1883 and drop `--cafile`.
+Add `-r` as shown so the command is retained. With `DT_ATTACK_CONTROL=1` the board applies the retained command on every reconnect and after a reboot, so a retained command overrides the build-time default for as long as it stays on the broker. Re-delivery of a command identical to the mode already running is a no-op: the board ignores it (the console says `unchanged, ignored`), so a reconnect does not restart `drift`. To restart `drift`, send `off` first, then the drift command again.
+
+Publish a retained `off` to clear the attack. That **replaces** the retained message with `off`; it does not delete it, so the next reconnect still sees `off` and stays honest. (To delete the retained message entirely, publish an empty retained payload: `-r -n`. The parser rejects an empty payload harmlessly, so a stray empty command is ignored.) A malformed command is ignored and the console says so. For stage 2a use port 1883 and drop `--cafile`.
 
 **Ground truth.** For every attacked batch the board prints a console line and publishes the same text, not retained, to `bridge/CC3220SF_NODE_01/truth`:
 
 ```text
-[DT] ATK mode=offset seq=41 cell=0 param=50000
+[DT] ATK mode=offset seq=41 cell=0 param=50000 boot=1a2b3c4d
 ```
 
-`param` is the value applied (the scale prints as `1.100`, for `freeze` the frozen value, for `replay` the window length). A `not_armed` line means the batch went out unaltered, so label it clean. Batches with no attack print nothing. The receiver and any detector must never read this topic. The ACL gives it to `dt_operator` only, and the receiver can read just `batch` and `status`.
+The label ends with ` boot=<8 hex>`, the same `boot_id` the signed batch carries, so a label joins to a batch by `(boot_id, seq)`. `param` is the value applied (the scale prints as `1.100`, for `freeze` the frozen value, for `replay` the window length). A `not_armed` line means the batch went out unaltered, so label it clean. Batches with no attack print nothing.
+
+A label consumer must ignore any line on this topic that does not start with `ATK ` (with the trailing space). The security self-test publishes `board selftest` here, so that one is not a label. The receiver and any detector must never read this topic at all. The ACL gives it to `dt_operator` only, and the receiver can read just `batch` and `status`.
 
 **Upgrading existing secrets.** Secrets made before this change have no `dt_operator` user and the old ACL. Run `py host\dt_setup_security.py --force` (see "Changing the keys"), then rebuild and reflash the board and restart Mosquitto.
 
