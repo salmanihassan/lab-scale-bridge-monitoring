@@ -535,11 +535,11 @@ void *mainThread(void *arg)
      * re-subscribes it on every CONNACK, so calling this per connect would add
      * a duplicate node each reconnect. The handle argument is unused by the SDK.
      *
-     * This SUBSCRIBE and the retained "online" QoS 1 publish below both ride
-     * the SDK client's single awaited-ack slot. They do not collide only
-     * because both run on MQTTAppThread (MQTT_MODULE_TASK_PRIORITY 2, which
-     * takes the SDK moduleMutex) ahead of mainThread (priority 1): the
-     * subscribe completes before mainThread publishes "online". Changing those
+     * The SUBSCRIBE the SDK sends on each CONNACK and the retained "online"
+     * QoS 1 publish below share the SDK client's single awaited-ack slot.
+     * They are serialized only because the re-subscribe runs on MQTTAppThread
+     * (MQTT_MODULE_TASK_PRIORITY 2), which takes the SDK moduleMutex before
+     * mainThread (priority 1) gets to publish "online". Changing those
      * relative priorities could let the two overlap and lose an ack, the same
      * lost-ack hang the "online" comment below describes. */
     if (MQTT_IF_Subscribe(NULL, TOPIC_ATTACK_CMD, MQTT_QOS_1, AttackCmdCallback) < 0) {
