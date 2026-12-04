@@ -42,6 +42,7 @@ class Probe:
         self.answered = threading.Event()
         self.failure = None
         self.messages = []
+        self.granted = []            # one list of SUBACK codes per subscribe call (0x80 = refused)
         self.c = R.make_client(f"{cid}_{os.getpid()}")
         if user is not None:
             self.c.username_pw_set(user, password)
@@ -49,7 +50,12 @@ class Probe:
             self.c.tls_set_context(ctx)
         self.c.on_connect = self._on_connect
         self.c.on_message = lambda c, u, m: self.messages.append((m.topic, m.payload))
+        self.c.on_subscribe = self._on_subscribe
         self.broker, self.port = broker, port
+
+    def _on_subscribe(self, client, userdata, mid, granted, *rest):
+        # paho 1.x passes granted QoS ints, paho 2.x passes ReasonCode objects (same as dt_receiver.py).
+        self.granted.append([getattr(g, "value", g) for g in granted])
 
     def _on_connect(self, client, userdata, flags, reason_code, properties=None):
         if getattr(reason_code, "is_failure", reason_code != 0):
@@ -124,7 +130,12 @@ def run_checks(broker, port, plain, secrets_path, inject=False, out=print):
     # ACL checks use a listener logged in as the receiver.
     listener = Probe(broker, port, R.RECEIVER_USER, users[R.RECEIVER_USER]["password"], ctx, "dt_check_listen")
     listener.start()
-    listener.c.subscribe(f"bridge/{dev}/#", qos=1)
+    # Exactly what the real receiver subscribes to, so the ACL lets it through.
+    listener.c.subscribe([(f"bridge/{dev}/batch", 1), (f"bridge/{dev}/status", 1)])
+    # Separate receiver subscription to the demo-only truth topic: it must be refused.
+    rtruth = Probe(broker, port, R.RECEIVER_USER, users[R.RECEIVER_USER]["password"], ctx, "dt_check_rtruth")
+    rtruth.start()
+    rtruth.c.subscribe(f"bridge/{dev}/truth", qos=1)
     # The receiver cannot read the demo-only truth topic, so the operator login
     # (when keys.json has one) is the reader that proves a publish was delivered.
     op = None
@@ -156,9 +167,20 @@ def run_checks(broker, port, plain, secrets_path, inject=False, out=print):
         board_read = [m for m in board.messages if not m[0].endswith("/attack_cmd")]
         report("board login reading bridge topics", not board_read,
                "nothing delivered" if not board_read else f"{len(board_read)} messages read")
-        leaked = [m for m in listener.messages if m[0].endswith("/truth")]
-        report("receiver login reading the demo-only truth topic", not leaked,
-               "nothing delivered" if not leaked else "truth was delivered to the receiver")
+        leaked = [m for m in rtruth.messages if m[0].endswith("/truth")]
+        refused = bool(rtruth.granted) and all(c >= 0x80 for g in rtruth.granted for c in g)
+        if leaked:
+            report("receiver login reading the demo-only truth topic", False,
+                   "truth was delivered to the receiver")
+        elif refused:
+            report("receiver login reading the demo-only truth topic", True,
+                   f"subscription refused by the broker {rtruth.granted}")
+        elif delivered_to_listener:
+            report("receiver login reading the demo-only truth topic", True,
+                   "subscription accepted but the board's truth message was delivered only to the operator")
+        else:
+            report("receiver login reading the demo-only truth topic", False,
+                   "inconclusive: no refusal seen and no operator delivery to compare against")
         out(f"{'OK     ' if delivered_to_listener else 'PROBLEM'}  board login can publish to its "
             f"own topics: {'delivered' if delivered_to_listener else 'NOT delivered, check the acl'}")
 
@@ -185,6 +207,7 @@ def run_checks(broker, port, plain, secrets_path, inject=False, out=print):
         out("PROBLEM  the board login was refused, check passwd")
         results.append(("board login works", False))
     listener.stop()
+    rtruth.stop()
     if op is not None:
         op.stop()
 
