@@ -35,7 +35,7 @@ Nothing has been run on hardware since Nov 5.
 | Layer | What it does | What it stops |
 |---|---|---|
 | **TLS 1.2** (stage 2b) | The board connects to port 8883 and checks the broker's certificate against the project CA built into the firmware. Only forward-secret AES-GCM and ChaCha20 suites are allowed. | Eavesdropping on the Wi-Fi, a fake broker, a man in the middle |
-| **Logins and topic rules** | Each client has its own MQTT user and password. The ACL lets the board write only `bridge/CC3220SF_NODE_01/#` and lets the receiver only read `bridge/#`. Anonymous clients are refused. | Strangers publishing or reading, a stolen receiver login injecting data |
+| **Logins and topic rules** | Each client has its own MQTT user and password. The ACL lets the board write only `bridge/CC3220SF_NODE_01/#` and lets the receiver only read `bridge/+/batch` and `bridge/+/status`. Anonymous clients are refused. | Strangers publishing or reading, a stolen receiver login injecting data |
 | **HMAC-SHA256 on every batch** | The board signs the whole payload with a 32-byte key. The packet names the key (`kid`). | Changed or forged data anywhere on the path, including on the broker itself |
 | **Replay and freshness checks** (receiver) | `boot_id` plus `seq` must move forward. Boots that were replaced are refused, even after the receiver restarts. A packet much later than the link's normal delay is refused. | Replayed packets, packets held back and released later |
 
@@ -45,7 +45,7 @@ The receiver writes a sample to the CSV only after all of these checks pass. Eve
 
 These are worth knowing for the research write-up and the attack modelling:
 
-- **Physical access to the board.** The HMAC key and MQTT password are in the firmware image, so anyone who can read the board's flash can recover them. The CC3220's secure file storage could hold them instead.
+- **Physical access to the board.** The HMAC key and MQTT password are in the firmware image, so anyone who can read the board's flash can recover them. The CC3220's secure file storage could hold them instead. A node with the key can sign falsified data that the receiver accepts (see "Attack injection (demo only)").
 - **Replay of a whole session the receiver never saw.** The receiver remembers every `boot_id` it has seen. A recording of a boot from a time when no receiver was running would still be accepted once. A fresh value from the receiver for each session (a nonce) would close this.
 - **The status topic is not signed.** Only the topic rules protect `online` and `offline`.
 - **Jamming or flooding.** These show up as gaps and late packets, but software cannot prevent them.
@@ -328,6 +328,63 @@ Both values at build time are range checked. Either one at 0 means off. To go ba
 
 Still to do: a mounted run per V level at ME-2's position with a fixed, recorded mounting, and a check of the 5 V supply under load.
 
+## Attack injection (demo only)
+
+For the attack write-up the project models two different attackers. Each attack lives with the actor that could really do it.
+
+| Attack | Actor | Where it runs | What catches it |
+|---|---|---|---|
+| offset, scale, freeze, replay, drift, suppress | Compromised node | This firmware, on the board | Nothing in the receiver. The packets are signed correctly, so they are accepted. Only the twin residual or the AI model can flag them |
+| tamper, replay_exact, delay, drop | Network attacker | A relay, `host/dt_attack_relay.py` (not built yet) | The receiver's signature, replay and freshness checks |
+
+A board with the key can sign any values, so its attacks cannot be caught by the signature. A relay does not have the key, so it can only change, repeat, hold back or discard packets that are already signed.
+
+**Board modes.** The attack changes the load-cell values before the batch is encoded and signed. `cell` is 0 or 1.
+
+| Mode | Parameter | What it does |
+|---|---|---|
+| `off` | none | Byte-for-byte identity: the batch is not touched |
+| `offset` | counts (int32) | Adds the counts to every sample of the cell |
+| `drift` | counts (int32) | Adds the counts again every batch, so the offset grows |
+| `scale` | multiplier, e.g. `1.1` | Multiplies every sample of the cell |
+| `freeze` | none | Holds the cell at the last value of the last healthy batch |
+| `replay` | none | Repeats the last healthy batch's values for the cell |
+| `suppress` | threshold in counts | Flattens a batch to its first value if it moves by the threshold or more, or the motor is on. Quiet batches pass through |
+
+`freeze` and `replay` need a healthy batch (one sent with mode `off`) to copy. If there is none yet, the batch passes through unaltered and the truth line says `not_armed`.
+
+**Pick a default at build time.** One mode per build, as in "Driving the motor":
+
+```powershell
+& 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS="-DDT_ATTACK_MODE=ATK_OFFSET -DDT_ATTACK_CELL=0 -DDT_ATTACK_OFFSET_COUNTS=50000"
+```
+
+The other macros are `DT_ATTACK_SCALE` and `DT_ATTACK_EVENT_THRESHOLD`. Without `DT_ATTACK_MODE` the build is `ATK_OFF`.
+
+**Switch live.** The board subscribes to `bridge/CC3220SF_NODE_01/attack_cmd`. Only the demo user `dt_operator` can write it. Its password is in `host\secrets\keys.json` under `mqtt_users`. Commands are ASCII, comma separated, no spaces:
+
+```text
+off
+offset,<cell>,<int>     drift,<cell>,<int>     scale,<cell>,<decimal>
+suppress,<cell>,<int>   freeze,<cell>          replay,<cell>
+```
+
+```powershell
+mosquitto_pub -h 127.0.0.1 -p 8883 --cafile host\secrets\ca.crt -u dt_operator -P <password> -t bridge/CC3220SF_NODE_01/attack_cmd -r -m "offset,0,50000"
+```
+
+Add `-r` as shown so the command is retained: the board applies it again after a reconnect or reboot. Publish a retained `off` to clear it. A malformed command is ignored and the console says so. For stage 2a use port 1883 and drop `--cafile`.
+
+**Ground truth.** For every attacked batch the board prints a console line and publishes the same text, not retained, to `bridge/CC3220SF_NODE_01/truth`:
+
+```text
+[DT] ATK mode=offset seq=41 cell=0 param=50000
+```
+
+`param` is the value applied (the scale prints as `1.100`, for `freeze` the frozen value, for `replay` the window length). A `not_armed` line means the batch went out unaltered, so label it clean. Batches with no attack print nothing. The receiver and any detector must never read this topic. The ACL gives it to `dt_operator` only, and the receiver can read just `batch` and `status`.
+
+**Upgrading existing secrets.** Secrets made before this change have no `dt_operator` user and the old ACL. Run `py host\dt_setup_security.py --force` (see "Changing the keys"), then rebuild and reflash the board and restart Mosquitto.
+
 ## Packet format (`dt-batch/1.2`)
 
 Version 1.2 adds `motor_pwm`, `motor_hz` and `motor` to 1.1. The receiver still accepts 1.1 from a board running an older build, and writes `Motor` as 0 for it. CpE-2's committed `dtbatch.py` does not accept 1.2 yet (see "Status").
@@ -371,7 +428,7 @@ This replaces every key, password and certificate. Then rebuild and reflash the 
 
 ## Tests
 
-`tests/run_tests.sh` runs the HMAC vectors, the motor timing arithmetic, the payload encoder and signer, the receiver unit tests and the capture replay tests. `--e2e` adds the setup script, then a fake board, Mosquitto, the receiver and the security self-test for stage 2a and stage 2b. It runs on any machine with gcc, openssl, Python 3 with paho-mqtt and cryptography and, for `--e2e`, Mosquitto.
+`tests/run_tests.sh` runs the HMAC vectors, the motor timing arithmetic, the payload encoder and signer, the attack module (`test_attack.c`), the attack command parser (`test_attack_cmd.c`), the attack set/apply race (`test_attack_race.c`), the receiver unit tests (including a check that a board-side forged packet is accepted) and the capture replay tests. `--e2e` adds the setup script, then a fake board, Mosquitto, the receiver and the security self-test for stage 2a and stage 2b. It runs on any machine with gcc, openssl, Python 3 with paho-mqtt and cryptography and, for `--e2e`, Mosquitto.
 
 `tests/test_capture_replay.py` builds and signs its own packets, so it is the one stage that needs no compiler and can be run on its own:
 
