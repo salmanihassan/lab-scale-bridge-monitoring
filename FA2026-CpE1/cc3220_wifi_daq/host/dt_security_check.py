@@ -31,6 +31,7 @@ sys.path.insert(0, HERE)
 import dt_receiver as R  # noqa: E402
 
 BOARD_USER = "dt_node01"
+OPERATOR_USER = "dt_operator"   # DEMO ONLY (attack control and ground truth)
 
 
 class Probe:
@@ -124,13 +125,21 @@ def run_checks(broker, port, plain, secrets_path, inject=False, out=print):
     listener = Probe(broker, port, R.RECEIVER_USER, users[R.RECEIVER_USER]["password"], ctx, "dt_check_listen")
     listener.start()
     listener.c.subscribe(f"bridge/{dev}/#", qos=1)
+    # The receiver cannot read the demo-only truth topic, so the operator login
+    # (when keys.json has one) is the reader that proves a publish was delivered.
+    op = None
+    if OPERATOR_USER in users:
+        op = Probe(broker, port, OPERATOR_USER, users[OPERATOR_USER]["password"], ctx, "dt_check_op")
+        op.start()
+        op.c.subscribe(f"bridge/{dev}/truth", qos=1)
+    watcher = op or listener
     time.sleep(0.5)
 
     pub = Probe(broker, port, R.RECEIVER_USER, users[R.RECEIVER_USER]["password"], ctx, "dt_check_pub")
     pub.start()
-    pub.c.publish(f"bridge/{dev}/selftest", b"receiver tries to publish", qos=1).wait_for_publish(3)
+    pub.c.publish(f"bridge/{dev}/truth", b"receiver tries to publish", qos=1).wait_for_publish(3)
     time.sleep(1.0)
-    got = [m for m in listener.messages if m[0].endswith("/selftest")]
+    got = [m for m in watcher.messages if m[0].endswith("/truth")]
     report("receiver login publishing into the device's topics", not got,
            "broker dropped it" if not got else "message was delivered")
     pub.stop()
@@ -139,11 +148,17 @@ def run_checks(broker, port, plain, secrets_path, inject=False, out=print):
     if board.start():
         board.c.subscribe("bridge/#", qos=1)
         time.sleep(0.5)
-        board.c.publish(f"bridge/{dev}/selftest", b"board selftest", qos=1).wait_for_publish(3)
+        board.c.publish(f"bridge/{dev}/truth", b"board selftest", qos=1).wait_for_publish(3)
         time.sleep(1.0)
-        delivered_to_listener = any(m[0].endswith("/selftest") for m in listener.messages)
-        report("board login reading bridge topics", not board.messages,
-               "nothing delivered" if not board.messages else f"{len(board.messages)} messages read")
+        delivered_to_listener = any(m[0].endswith("/truth") and m[1] == b"board selftest"
+                                    for m in watcher.messages)
+        # The board may read its own attack_cmd topic (demo-only control channel), nothing else.
+        board_read = [m for m in board.messages if not m[0].endswith("/attack_cmd")]
+        report("board login reading bridge topics", not board_read,
+               "nothing delivered" if not board_read else f"{len(board_read)} messages read")
+        leaked = [m for m in listener.messages if m[0].endswith("/truth")]
+        report("receiver login reading the demo-only truth topic", not leaked,
+               "nothing delivered" if not leaked else "truth was delivered to the receiver")
         out(f"{'OK     ' if delivered_to_listener else 'PROBLEM'}  board login can publish to its "
             f"own topics: {'delivered' if delivered_to_listener else 'NOT delivered, check the acl'}")
 
@@ -170,6 +185,8 @@ def run_checks(broker, port, plain, secrets_path, inject=False, out=print):
         out("PROBLEM  the board login was refused, check passwd")
         results.append(("board login works", False))
     listener.stop()
+    if op is not None:
+        op.stop()
 
     stopped = sum(1 for _, s in results if s)
     out(f"\n{stopped} of {len(results)} attacker moves stopped")

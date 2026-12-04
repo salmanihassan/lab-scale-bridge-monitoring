@@ -33,7 +33,7 @@ NAME = dt_wifi_node
 CFG = build/syscfg
 OBJDIR = build/obj
 
-APP_SRCS = dt_wifi_app.c sampler.c payload.c dt_hmac.c tls_files.c accelerometer.c loadcells.c temperature.c timing.c vibration_motor.c attack.c
+APP_SRCS = dt_wifi_app.c sampler.c payload.c dt_hmac.c tls_files.c accelerometer.c loadcells.c temperature.c timing.c vibration_motor.c attack.c attack_cmd.c
 SDK_SRCS = main_freertos.c uart_if.c wifi_if.c mqtt_if.c utils_if.c
 MQTT_SRCS = mqttclient.c client_core.c mqtt_common.c mqtt_net_func.c
 CFG_SRCS = $(notdir $(wildcard $(CFG)/*.c))

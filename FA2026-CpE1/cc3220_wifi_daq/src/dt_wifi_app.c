@@ -56,6 +56,7 @@
 #include "board_config.h"
 #include "payload.h"
 #include "attack.h"
+#include "attack_cmd.h"
 #include "sampler.h"
 #include "secrets.h"
 #include "tls_files.h"
@@ -85,6 +86,11 @@
 
 #define TOPIC_BATCH         "bridge/" DT_DEVICE_ID "/batch"
 #define TOPIC_STATUS        "bridge/" DT_DEVICE_ID "/status"
+/* DEMO ONLY. attack_cmd is the live attack control channel (operator -> board)
+ * and truth is the ground-truth label stream (board -> demo monitor). Detectors
+ * must never subscribe to truth; the broker ACL keeps the receiver off it. */
+#define TOPIC_ATTACK_CMD    "bridge/" DT_DEVICE_ID "/attack_cmd"
+#define TOPIC_TRUTH         "bridge/" DT_DEVICE_ID "/truth"
 
 #define SLNETCONN_TIMEOUT_S         10
 #define SLNETCONN_TASK_STACK_SIZE   1200
@@ -243,12 +249,29 @@ static void MqttEventCallback(int32_t event)
     }
 }
 
+/* Runs on the SDK's MQTTAppThread, the single Attack_setMode writer.
+ * payload is NUL-terminated by the SDK. DEMO ONLY control channel. */
+static void AttackCmdCallback(char *topic, char *payload, uint8_t qos)
+{
+    AttackConfig cfg;
+
+    (void)topic;
+    (void)qos;
+    if ((payload != NULL) && (AttackCmd_parse(payload, strlen(payload), &cfg) == 0)) {
+        Attack_setMode(&cfg);
+        UART_PRINT("[DT] attack: mode=%d cell=%u accepted\r\n", (int)cfg.mode, (unsigned)cfg.cell);
+    } else {
+        UART_PRINT("[DT] attack: ignored malformed command\r\n");
+    }
+}
+
 /* ------------------------------------------------------------ publisher task */
 
 static void *publisherTask(void *arg)
 {
     static char payload[DT_PAYLOAD_MAX];
     char truth[96];
+    int truthLen;
     uint32_t lastStatus = 0u;
 
     (void)arg;
@@ -264,7 +287,8 @@ static void *publisherTask(void *arg)
             } else {
                 int len;
                 Attack_apply(b);
-                if (Attack_truthLine(b, truth, sizeof(truth)) > 0) {
+                truthLen = Attack_truthLine(b, truth, sizeof(truth));
+                if (truthLen > 0) {
                     UART_PRINT("[DT] %s\r\n", truth);
                 }
                 len = Payload_encode(b, DT_DEVICE_ID, DT_HMAC_KID, s_bootId, now,
@@ -282,6 +306,13 @@ static void *publisherTask(void *arg)
                     Sampler_notePublishFailed();
                 } else {
                     ++s_published;
+                }
+                /* DEMO ONLY ground-truth label, after the batch so its timing is
+                 * unchanged. QoS 0, not retained. A failure here is not a batch
+                 * publish error and is not counted as one. */
+                if ((truthLen > 0) && (truthLen < (int)sizeof(truth))) {
+                    (void)MQTT_IF_Publish(s_mqtt, TOPIC_TRUTH, truth,
+                                          (unsigned short)truthLen, MQTT_QOS_0);
                 }
             }
             Sampler_release(b);
@@ -464,6 +495,13 @@ void *mainThread(void *arg)
     if (MQTT_IF_Init(s_mqttInitParams) < 0) {
         UART_PRINT("[DT] FATAL: MQTT_IF_Init failed\r\n");
         for (;;) { sleep(1); }
+    }
+
+    /* Subscribe exactly once. The SDK keeps the topic in a list and
+     * re-subscribes it on every CONNACK, so calling this per connect would add
+     * a duplicate node each reconnect. The handle argument is unused by the SDK. */
+    if (MQTT_IF_Subscribe(NULL, TOPIC_ATTACK_CMD, MQTT_QOS_1, AttackCmdCallback) < 0) {
+        UART_PRINT("[DT] WARN: attack control subscribe failed\r\n");
     }
 
     for (;;) {
