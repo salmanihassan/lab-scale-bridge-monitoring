@@ -12,13 +12,15 @@ Reads every bridge sensor on the CC3220SF LaunchPad and prints one CSV row every
 
 Everything is powered from 3V3. Nothing connects to the 5V pin.
 
-## Status
+## Status (Nov 28, 2026)
 
-- **Not yet built or run on hardware.** It could not be compiled with the TI toolchain here.
-- It passes a syntax check against TI driver headers with every build option.
+- **Built and run on hardware, Oct 26 to 27.** All six sensor channels work on the CC3220SF at 3V3. Rows arrive exactly every 10 ms, the HX711s give about 12 conversions per second, every 1-Wire read passes its CRC, and the cycle-counter timing is confirmed running on the board.
+- **Hardware faults found during bring-up:** a loose HX711 GND jumper, and a cracked solder joint on the other HX711's GND header pin. `NOT RESPONDING`, or `raw=-1` and then nothing, means a missing ground or power. About -10,000 counts with low noise means the HX711 is alive but has no load cell signal.
+- **Sensor identity is settled** (see "Identify the sensors after the first run").
+- **3V3 calibration check, Oct 27.** Empty-beam noise is about 28 counts sample to sample per cell, plus a slow drift of a few hundred counts over a minute. Zero-load readings match ME-2's own 5 V Arduino data from Oct 9 within about 1 %. A lever-rule fit gives the left cell 1.09M counts per kg, unchanged from Sept 4, and the right cell 1.78M to 1.81M, about 2.1 times its Sept 4 value. The right cell had already changed by Sept 18, before the CC3220 move. See `../twin/README.md`.
+- The run logs (`stream_run*.csv`, `cal_*.csv`, `cal_results_2026-10-27.csv`) are on the CpE-1 laptop and not in git.
+- This build is a bench tool. The Wi-Fi node in `../cc3220_wifi_daq` uses the same sensor drivers and is what the project runs now.
 - It passes host simulations of the HX711 and DS18B20 pin protocols (see `tests/`).
-
-The first build and the first run are the real tests.
 
 ## What it is based on
 
@@ -142,6 +144,8 @@ Run `clean all` again without `EXTRA_DEFS` to go back to the stream.
 
 ## Identify the sensors after the first run
 
+Done on Oct 27, after one DT/SCK pair swap. **Load 1 (P03/P61) is the labeled left cell and Load 2 (P05/P62) is the labeled right cell**, confirmed by press tests. This matches ME-2's `loadcell_left` and `loadcell_right` columns. The temperature probe order against ME-2's left, center and right probes is still to be agreed with ME-2. The method, for a rewired board:
+
 - **Load cells:** with the stream running, put a mass near the **left** support. The left cell should take roughly three quarters of the change. Load 1 should be the left cell, to match ME-2's `loadcell_left` column. If it is the other way round, swap the two HX711s' DT/SCK pairs.
 - **Temperatures:** hold one probe in your fingers for about 10 seconds and see which column rises. Then match each column to ME-2's left, center and right probes.
 
@@ -157,6 +161,6 @@ Run `clean all` again without `EXTRA_DEFS` to go back to the stream.
 
 ## Not changed
 
-- **Motor:** stays off. It needs the transistor stage, and P18 can only switch it on and off.
-- **Accelerometer range:** stays at +/-2 g.
+- **Motor:** stays off in this build. The Wi-Fi node drives it (`../cc3220_wifi_daq`, "Driving the motor").
+- **Accelerometer range:** stays at +/-2 g. Readings clip at -2.000 and +1.996 g, and the Oct 26 shake test reached that limit.
 - **Security:** there is no Wi-Fi, encryption or HMAC in this firmware. It is a data logger for wiring and calibration checks.

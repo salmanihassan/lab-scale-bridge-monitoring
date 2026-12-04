@@ -8,6 +8,25 @@ span, what should each load cell read, and how far off is the observation. That
 residual is what the attack severity scale is banded against, so the twin's
 accuracy sets the smallest attack the dataset can meaningfully label.
 
+## Status (Nov 28, 2026): does not match the current rig
+
+v1.0.0 is kept as the reference for the Week 4 and Week 5 analysis. Do not use
+it to score data recorded on the bridge now.
+
+- **The right load cell changed.** The Oct 27 3V3 calibration on the CC3220
+  gives the right cell 1.78M to 1.81M counts per kg against 838k in the Sept 4
+  fit, about 2.1 times. ME-2's own data shows the change by Sept 18, so it is
+  not caused by the move to 3V3. The left cell is unchanged (1.09M). ME-2 has
+  not yet said what changed on the right cell.
+- **ME-2 has scrapped the Sept 4 batch** this twin was fitted on. Their report
+  pipeline rejects `9_4_26` and `911_data`. No file says why.
+- **The live twin is CpE-2's.** `FA2026-CpE2/demo_live/twin.py` (DigitalTwinV2,
+  fitted on ME-2's Sept 18 and Sept 25 runs) is the twin in CpE-2's live demo
+  pipeline. Its slopes match the Oct 27 calibration.
+- The finding below, that the residual is a mass-label error and not a
+  nonlinearity, still stands for the Sept 4 data and is worth carrying into any
+  refit.
+
 ## Layout
 
     reps_twin/
