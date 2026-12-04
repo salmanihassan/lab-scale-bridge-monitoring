@@ -36,6 +36,28 @@
 #define DT_MOTOR_PWM_HZ               1000u  /* also the envelope's 1 ms step */
 #define DT_MOTOR_COUNTS_PER_CYCLE     80000u /* 80 MHz timer clock / DT_MOTOR_PWM_HZ */
 
+/* Attack injection (models a compromised node): the publisher alters a batch's
+ * load-cell values before signing. Off unless set, one default per build, for example
+ *   gmake -f makefile all EXTRA_DEFS="-DDT_ATTACK_MODE=ATK_OFFSET -DDT_ATTACK_CELL=0 -DDT_ATTACK_OFFSET_COUNTS=50000"
+ * DT_ATTACK_MODE is an AttackMode enumerator from attack.h (ATK_OFF, ATK_OFFSET,
+ * ATK_SCALE, ATK_FREEZE, ATK_REPLAY, ATK_DRIFT, ATK_SUPPRESS); it is only expanded
+ * in dt_wifi_app.c, where attack.h is visible. */
+#ifndef DT_ATTACK_MODE
+#define DT_ATTACK_MODE                ATK_OFF
+#endif
+#ifndef DT_ATTACK_CELL
+#define DT_ATTACK_CELL                0
+#endif
+#ifndef DT_ATTACK_OFFSET_COUNTS
+#define DT_ATTACK_OFFSET_COUNTS       0
+#endif
+#ifndef DT_ATTACK_SCALE
+#define DT_ATTACK_SCALE               1.0f
+#endif
+#ifndef DT_ATTACK_EVENT_THRESHOLD
+#define DT_ATTACK_EVENT_THRESHOLD     0
+#endif
+
 /* Task priorities (FreeRTOS, 0 = idle, 9 = SimpleLink spawn task).
  * The sampler sits above MQTT (2) and the connection tasks (1) so network
  * work never delays a 10 ms sample. The publisher sits at the MQTT level. */

@@ -55,6 +55,7 @@
 #include "network_config.h"
 #include "board_config.h"
 #include "payload.h"
+#include "attack.h"
 #include "sampler.h"
 #include "secrets.h"
 #include "tls_files.h"
@@ -247,6 +248,7 @@ static void MqttEventCallback(int32_t event)
 static void *publisherTask(void *arg)
 {
     static char payload[DT_PAYLOAD_MAX];
+    char truth[96];
     uint32_t lastStatus = 0u;
 
     (void)arg;
@@ -260,7 +262,12 @@ static void *publisherTask(void *arg)
                 ++s_skippedOffline;
                 Sampler_noteNotConnected();
             } else {
-                int len = Payload_encode(b, DT_DEVICE_ID, DT_HMAC_KID, s_bootId, now,
+                int len;
+                Attack_apply(b);
+                if (Attack_truthLine(b, truth, sizeof(truth)) > 0) {
+                    UART_PRINT("[DT] %s\r\n", truth);
+                }
+                len = Payload_encode(b, DT_DEVICE_ID, DT_HMAC_KID, s_bootId, now,
                                          payload, sizeof(payload));
                 if (len >= 0) {
                     len = Payload_sign(payload, len, sizeof(payload), DT_HMAC_KEY, sizeof(DT_HMAC_KEY));
@@ -412,6 +419,20 @@ void *mainThread(void *arg)
     if (!Sampler_start()) {
         UART_PRINT("[DT] FATAL: sampler did not start\r\n");
         for (;;) { sleep(1); }
+    }
+    {
+        /* Publisher is the only reader, so init before it starts. */
+        AttackConfig atk;
+        const long scaleMilli = (long)((DT_ATTACK_SCALE) * 1000.0f + 0.5f);
+        atk.mode = DT_ATTACK_MODE;
+        atk.cell = (uint8_t)DT_ATTACK_CELL;
+        atk.offset_counts = (int32_t)DT_ATTACK_OFFSET_COUNTS;
+        atk.scale = (float)DT_ATTACK_SCALE;
+        atk.event_threshold_counts = (int32_t)DT_ATTACK_EVENT_THRESHOLD;
+        Attack_init(&atk);
+        UART_PRINT("[DT] attack default mode=%d cell=%d offset=%ld scale=%ld.%03ld threshold=%ld\r\n",
+                   (int)atk.mode, (int)atk.cell, (long)atk.offset_counts,
+                   scaleMilli / 1000L, scaleMilli % 1000L, (long)atk.event_threshold_counts);
     }
     if (!startTask(publisherTask, DT_PUBLISH_TASK_PRIORITY, DT_PUBLISH_TASK_STACK_BYTES)) {
         UART_PRINT("[DT] FATAL: publisher did not start\r\n");
