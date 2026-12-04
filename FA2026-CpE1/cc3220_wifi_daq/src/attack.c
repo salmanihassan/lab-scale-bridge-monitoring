@@ -113,14 +113,14 @@ static void addToCell(DT_Batch *b, uint8_t cell, int32_t add)
     }
 }
 
-static void suppressCell(DT_Batch *b, uint8_t cell, int32_t threshold)
+static int suppressCell(DT_Batch *b, uint8_t cell, int32_t threshold)
 {
     unsigned i;
     int event = 0;
     int32_t first;
 
     if (b->n == 0u) {
-        return;
+        return 0;
     }
     first = *cellPtr(&b->s[0], cell);
     for (i = 0; i < b->n; ++i) {
@@ -140,6 +140,7 @@ static void suppressCell(DT_Batch *b, uint8_t cell, int32_t threshold)
             *cellPtr(&b->s[i], cell) = first;
         }
     }
+    return event;
 }
 
 void Attack_apply(DT_Batch *b)
@@ -196,7 +197,9 @@ void Attack_apply(DT_Batch *b)
         break;
     case ATK_SUPPRESS:
         param = cfg.event_threshold_counts;
-        suppressCell(b, cfg.cell, param);
+        if (!suppressCell(b, cfg.cell, param)) {
+            s_last.cfg.mode = ATK_OFF;  /* quiet batch passed through: not attacked */
+        }
         break;
     default:
         /* off, or modes not handled yet: leave the batch alone */

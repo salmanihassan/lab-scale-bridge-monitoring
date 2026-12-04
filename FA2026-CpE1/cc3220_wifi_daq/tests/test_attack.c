@@ -262,6 +262,17 @@ static void test_suppress_holds_on_event(void)
     b = o;
     Attack_apply(&b);
     CHECK(memcmp(&o, &b, sizeof(o)) == 0, "suppress altered a quiet batch");
+    {
+        char t[96] = "x";
+
+        CHECK(Attack_truthLine(&b, t, sizeof(t)) == 0 && t[0] == '\0',
+              "quiet suppress batch has a truth line");
+        o.s[10].l1 = 1000 + 5000;
+        b = o;
+        Attack_apply(&b);
+        Attack_truthLine(&b, t, sizeof(t));
+        CHECK(strncmp(t, "ATK mode=suppress", 17) == 0, "event suppress not labelled");
+    }
 }
 
 static void test_suppress_threshold_edges(void)
