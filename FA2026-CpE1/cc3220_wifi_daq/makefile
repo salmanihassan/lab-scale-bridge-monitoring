@@ -8,6 +8,8 @@
 #   & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS="-DDT_MOTOR_PWM=128 -DDT_MOTOR_HZ=10"
 # Attack injection default mode, one per build (off without these, see src/attack.h):
 #   & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS="-DDT_ATTACK_MODE=ATK_OFFSET -DDT_ATTACK_CELL=0 -DDT_ATTACK_OFFSET_COUNTS=50000"
+# Live attack control channel (DEMO ONLY, off unless added; subscribes to attack_cmd):
+#   & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS="-DDT_ATTACK_CONTROL=1"
 # Result: build\dt_wifi_node.out (flash it with DSLite, see README.md)
 #
 # SysConfig 1.20 and FreeRTOS are reused from the ME-2 cc3220_daq folder, as in

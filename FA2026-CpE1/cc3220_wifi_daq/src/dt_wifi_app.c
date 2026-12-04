@@ -56,7 +56,9 @@
 #include "board_config.h"
 #include "payload.h"
 #include "attack.h"
+#if DT_ATTACK_CONTROL
 #include "attack_cmd.h"
+#endif
 #include "sampler.h"
 #include "secrets.h"
 #include "tls_files.h"
@@ -249,8 +251,16 @@ static void MqttEventCallback(int32_t event)
     }
 }
 
+#if DT_ATTACK_CONTROL
 /* Runs on the SDK's MQTTAppThread, the single Attack_setMode writer.
  * payload is NUL-terminated by the SDK. DEMO ONLY control channel. */
+static int attackCfgEqual(const AttackConfig *a, const AttackConfig *b)
+{
+    return (a->mode == b->mode) && (a->cell == b->cell) &&
+           (a->offset_counts == b->offset_counts) && (a->scale == b->scale) &&
+           (a->event_threshold_counts == b->event_threshold_counts);
+}
+
 static void AttackCmdCallback(char *topic, char *payload, uint8_t qos)
 {
     AttackConfig cfg;
@@ -258,12 +268,24 @@ static void AttackCmdCallback(char *topic, char *payload, uint8_t qos)
     (void)topic;
     (void)qos;
     if ((payload != NULL) && (AttackCmd_parse(payload, strlen(payload), &cfg) == 0)) {
-        Attack_setMode(&cfg);
-        UART_PRINT("[DT] attack: mode=%d cell=%u accepted\r\n", (int)cfg.mode, (unsigned)cfg.cell);
+        /* This callback is the only Attack_setMode writer, so the active slot
+         * is stable here. Skip a command identical to the running config so a
+         * retained command re-delivered on every reconnect does not restart
+         * drift. To restart drift, send off first, then the drift command. */
+        AttackConfig cur = Attack_activeConfig();
+
+        if (attackCfgEqual(&cfg, &cur)) {
+            UART_PRINT("[DT] attack: mode=%d cell=%u unchanged, ignored\r\n",
+                       (int)cfg.mode, (unsigned)cfg.cell);
+        } else {
+            Attack_setMode(&cfg);
+            UART_PRINT("[DT] attack: mode=%d cell=%u accepted\r\n", (int)cfg.mode, (unsigned)cfg.cell);
+        }
     } else {
         UART_PRINT("[DT] attack: ignored malformed command\r\n");
     }
 }
+#endif /* DT_ATTACK_CONTROL */
 
 /* ------------------------------------------------------------ publisher task */
 
@@ -287,9 +309,19 @@ static void *publisherTask(void *arg)
             } else {
                 int len;
                 Attack_apply(b);
+                /* Append the boot id so a label joins to (boot_id, seq) like
+                 * the signed batch does. Used for both the console line and the
+                 * truth topic. */
                 truthLen = Attack_truthLine(b, truth, sizeof(truth));
-                if (truthLen > 0) {
+                if ((truthLen > 0) && (truthLen < (int)sizeof(truth))) {
+                    int extra = snprintf(truth + truthLen, sizeof(truth) - (size_t)truthLen,
+                                         " boot=%08lx", (unsigned long)s_bootId);
+                    if ((extra > 0) && ((truthLen + extra) < (int)sizeof(truth))) {
+                        truthLen += extra;
+                    }
                     UART_PRINT("[DT] %s\r\n", truth);
+                } else {
+                    truthLen = 0;   /* empty or truncated: nothing to label */
                 }
                 len = Payload_encode(b, DT_DEVICE_ID, DT_HMAC_KID, s_bootId, now,
                                          payload, sizeof(payload));
@@ -308,9 +340,10 @@ static void *publisherTask(void *arg)
                     ++s_published;
                 }
                 /* DEMO ONLY ground-truth label, after the batch so its timing is
-                 * unchanged. QoS 0, not retained. A failure here is not a batch
-                 * publish error and is not counted as one. */
-                if ((truthLen > 0) && (truthLen < (int)sizeof(truth))) {
+                 * unchanged. QoS 0, not retained. Published only when the batch
+                 * itself encoded and signed (len >= 0), so a never-sent batch is
+                 * not labelled. A failure here is not a batch publish error. */
+                if ((len >= 0) && (truthLen > 0) && (truthLen < (int)sizeof(truth))) {
                     (void)MQTT_IF_Publish(s_mqtt, TOPIC_TRUTH, truth,
                                           (unsigned short)truthLen, MQTT_QOS_0);
                 }
@@ -497,12 +530,22 @@ void *mainThread(void *arg)
         for (;;) { sleep(1); }
     }
 
-    /* Subscribe exactly once. The SDK keeps the topic in a list and
+#if DT_ATTACK_CONTROL
+    /* DEMO ONLY. Subscribe exactly once. The SDK keeps the topic in a list and
      * re-subscribes it on every CONNACK, so calling this per connect would add
-     * a duplicate node each reconnect. The handle argument is unused by the SDK. */
+     * a duplicate node each reconnect. The handle argument is unused by the SDK.
+     *
+     * This SUBSCRIBE and the retained "online" QoS 1 publish below both ride
+     * the SDK client's single awaited-ack slot. They do not collide only
+     * because both run on MQTTAppThread (MQTT_MODULE_TASK_PRIORITY 2, which
+     * takes the SDK moduleMutex) ahead of mainThread (priority 1): the
+     * subscribe completes before mainThread publishes "online". Changing those
+     * relative priorities could let the two overlap and lose an ack, the same
+     * lost-ack hang the "online" comment below describes. */
     if (MQTT_IF_Subscribe(NULL, TOPIC_ATTACK_CMD, MQTT_QOS_1, AttackCmdCallback) < 0) {
         UART_PRINT("[DT] WARN: attack control subscribe failed\r\n");
     }
+#endif
 
     for (;;) {
         MQTTClient_Handle h;
@@ -527,6 +570,15 @@ void *mainThread(void *arg)
         h = MQTT_IF_Connect(s_clientParams, s_connParams, MqttEventCallback);
         if ((int)h < 0) {
             explainConnectError((int32_t)(int)h);
+#if DT_ATTACK_CONTROL
+            /* A refused connect may have discarded the one-time attack_cmd
+             * subscription in the SDK's list; we do not re-subscribe (that
+             * could leak duplicate nodes and cannot be verified off-target).
+             * Reset the board to restore live control. NEEDS ON-TARGET
+             * CONFIRMATION of whether the subscription actually survives. */
+            UART_PRINT("[DT] WARN: a refused connect may have dropped the attack_cmd "
+                       "subscription; reset the board to restore live control\r\n");
+#endif
             sleep(RECONNECT_DELAY_S);
             continue;
         }

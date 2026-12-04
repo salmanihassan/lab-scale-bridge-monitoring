@@ -57,6 +57,15 @@
 #ifndef DT_ATTACK_EVENT_THRESHOLD
 #define DT_ATTACK_EVENT_THRESHOLD     0
 #endif
+/* Live attack control channel (DEMO ONLY). Off (0) unless built with
+ *   EXTRA_DEFS="-DDT_ATTACK_CONTROL=1"
+ * With 0 the board never subscribes to bridge/<id>/attack_cmd, so a stale
+ * retained command cannot touch an honest run; the build-time DT_ATTACK_MODE
+ * default still applies. The ground-truth label (console and truth topic) is
+ * unaffected: it only fires when a batch is actually altered. */
+#ifndef DT_ATTACK_CONTROL
+#define DT_ATTACK_CONTROL             0
+#endif
 
 /* Task priorities (FreeRTOS, 0 = idle, 9 = SimpleLink spawn task).
  * The sampler sits above MQTT (2) and the connection tasks (1) so network
