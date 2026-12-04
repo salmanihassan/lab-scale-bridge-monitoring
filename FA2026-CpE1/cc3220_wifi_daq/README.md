@@ -379,6 +379,8 @@ Add `-r` as shown so the command is retained. With `DT_ATTACK_CONTROL=1` the boa
 
 Publish a retained `off` to clear the attack. That **replaces** the retained message with `off`; it does not delete it, so the next reconnect still sees `off` and stays honest. (To delete the retained message entirely, publish an empty retained payload: `-r -n`. The parser rejects an empty payload harmlessly, so a stray empty command is ignored.) A malformed command is ignored and the console says so. For stage 2a use port 1883 and drop `--cafile`.
 
+**After a refused connect, reset the board.** The board subscribes to `attack_cmd` once, at startup, and relies on the SDK to re-subscribe after each reconnect. A refused connect (for example a rejected login) may drop that subscription, and the firmware does not re-add it. With `DT_ATTACK_CONTROL=1` the console then prints `WARN: a refused connect may have dropped the attack_cmd subscription; reset the board to restore live control`. If you see it, reset (reflash) the board before relying on live commands. Whether the subscription is actually lost has not been checked on the board yet.
+
 **Ground truth.** For every attacked batch the board prints a console line and publishes the same text, not retained, to `bridge/CC3220SF_NODE_01/truth`:
 
 ```text
