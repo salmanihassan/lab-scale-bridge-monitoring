@@ -534,6 +534,100 @@ static void test_init_clears_window(void)
     CHECK(b.s[0].l1 == 5, "init did not clear window");
 }
 
+/* R20: freeze/replay with no window captures the first batch while passing it
+ * through, then attacks from the next batch on (no honest OFF batch needed). */
+static void test_freeze_replay_arm_after_passthrough(void)
+{
+    DT_Batch h, o;
+    unsigned i;
+    int ok = 1;
+
+    /* replay: first batch is the healthy window and goes out unchanged. */
+    fillTypical(&h);
+    for (i = 0; i < h.n; ++i) { h.s[i].l1 = 2000 + (int32_t)i; }
+    setup(ATK_REPLAY, 0u, 0, 0.0f, 0);
+    b = h;
+    Attack_apply(&b);
+    CHECK(memcmp(&h, &b, sizeof(h)) == 0, "replay first batch was altered");
+    fillTypical(&o);
+    for (i = 0; i < o.n; ++i) { o.s[i].l1 = 90000 + (int32_t)i; }
+    b = o;
+    Attack_apply(&b);                 /* now armed from the captured first batch */
+    for (i = 0; i < o.n; ++i) { ok = ok && (b.s[i].l1 == h.s[i].l1); }
+    CHECK(ok, "replay did not arm from the first pass-through batch");
+
+    /* freeze: same, holding the last value of the captured first batch. */
+    setup(ATK_FREEZE, 1u, 0, 0.0f, 0);
+    fillTypical(&h);
+    for (i = 0; i < h.n; ++i) { h.s[i].l2 = 333; }
+    h.s[h.n - 1u].l2 = 555;
+    b = h;
+    Attack_apply(&b);
+    CHECK(memcmp(&h, &b, sizeof(h)) == 0, "freeze first batch was altered");
+    fillTypical(&b);
+    Attack_apply(&b);
+    CHECK(b.s[0].l2 == 555 && b.s[9].l2 == 555, "freeze did not arm from the first batch");
+}
+
+/* R24: replay restores the captured cell's NEW bit per sample; validity bits
+ * and the other cell's NEW bit stay live. */
+static void test_replay_restores_new_bits(void)
+{
+    DT_Batch h, o;
+    unsigned i;
+    int newOk = 1;
+    int otherOk = 1;
+
+    fillTypical(&h);
+    for (i = 0; i < h.n; ++i) {
+        h.s[i].l1 = 7000 + (int32_t)i;
+        h.s[i].flags &= (uint8_t)~DT_SAMPLE_L1_NEW;
+        if ((i % 4u) == 0u) { h.s[i].flags |= DT_SAMPLE_L1_NEW; } /* window NEW pattern */
+    }
+    setup(ATK_OFF, 0u, 0, 0.0f, 0);
+    b = h;
+    Attack_apply(&b);                 /* capture the window, with its NEW bits */
+    switchTo(ATK_REPLAY, 0u);
+
+    fillTypical(&o);
+    for (i = 0; i < o.n; ++i) {
+        o.s[i].l1 = 10000 + (int32_t)i;
+        o.s[i].flags &= (uint8_t)~DT_SAMPLE_L1_NEW;
+        if ((i % 3u) == 0u) { o.s[i].flags |= DT_SAMPLE_L1_NEW; } /* different pattern */
+    }
+    b = o;
+    Attack_apply(&b);
+    for (i = 0; i < o.n; ++i) {
+        uint8_t want = (uint8_t)((i % 4u) == 0u ? DT_SAMPLE_L1_NEW : 0u);
+        newOk = newOk && ((b.s[i].flags & DT_SAMPLE_L1_NEW) == want);
+        /* every other flag bit, including L1_VALID and L2_NEW, is untouched */
+        otherOk = otherOk &&
+            ((b.s[i].flags & (uint8_t)~DT_SAMPLE_L1_NEW) ==
+             (o.s[i].flags & (uint8_t)~DT_SAMPLE_L1_NEW));
+    }
+    CHECK(newOk, "replay did not restore the window's L1_NEW bits");
+    CHECK(otherOk, "replay changed a bit other than L1_NEW");
+}
+
+static void test_active_config(void)
+{
+    AttackConfig cfg, cur;
+
+    setup(ATK_OFF, 0u, 0, 0.0f, 0);
+    cur = Attack_activeConfig();
+    CHECK(cur.mode == ATK_OFF, "active config not off after init");
+
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.mode = ATK_SUPPRESS;
+    cfg.cell = 1u;
+    cfg.event_threshold_counts = 4242;
+    cfg.scale = 1.0f;
+    Attack_setMode(&cfg);
+    cur = Attack_activeConfig();
+    CHECK(cur.mode == ATK_SUPPRESS && cur.cell == 1u && cur.event_threshold_counts == 4242,
+          "active config does not reflect the last setMode");
+}
+
 int main(void)
 {
     test_freeze_holds_last_healthy();
@@ -543,6 +637,9 @@ int main(void)
     test_stateful_not_armed_passthrough();
     test_no_capture_while_attacking();
     test_init_clears_window();
+    test_freeze_replay_arm_after_passthrough();
+    test_replay_restores_new_bits();
+    test_active_config();
     test_off_is_identity();
     test_setmode_switches_slots();
     test_offset_adds_constant();

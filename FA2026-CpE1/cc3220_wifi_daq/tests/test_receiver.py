@@ -8,7 +8,7 @@ Without --e2e only the unit tests run; --e2e also runs stage 2a and 2b through a
 mosquitto. Without attacked.json the board-side forgery check is skipped.
 typical.json, worst.json and attacked.json are signed by test_payload.c (C signer) with the
 test key bytes 0x00..0x1f and kid "ktest". attacked.json is typical with ATK_OFFSET applied
-to load cell 1 before signing.
+to load cell 1 (field l1, which is attack cell 0) before signing.
 """
 import csv
 import json
@@ -269,6 +269,12 @@ def test_board_side_forgery_is_accepted(typical, attacked):
           and all(x is not None and y is not None and x - y == 50000 for x, y in zip(a["l1"], t["l1"])),
           "attacked packet l1 is typical's l1 + 50000 sample for sample")
     check(a["l2"] == t["l2"], "attacked packet l2 is identical to typical's")
+    # Only l1 and the signature may differ: the offset touches one cell, and re-signing
+    # over the altered body changes the mac. Everything else must match typical exactly.
+    check(set(a) == set(t), "attacked packet carries the same JSON fields as typical")
+    unchanged = all(a[k] == t[k] for k in t if k not in ("l1", "mac"))
+    check(unchanged, "every attacked field except l1 and the signature equals typical's")
+    check(a["mac"] != t["mac"], "re-signing over the altered body changed the signature")
     tmp = tempfile.mkdtemp()
     rx = R.Receiver(tmp, "forge", KEYS, quiet=True, state_path=os.path.join(tmp, "sf.json"))
     verdict = rx.on_batch(attacked, TOPIC, t["t0_ms"] + 1100)[0]

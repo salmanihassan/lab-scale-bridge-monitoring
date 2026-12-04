@@ -1,13 +1,12 @@
 /*
  * Host test for src/payload.c (any gcc):
- *   gcc -std=c99 -Wall -I../src -o test_payload test_payload.c ../src/payload.c
+ *   gcc -std=c99 -Wall -I../src -o test_payload \
+ *       test_payload.c ../src/payload.c ../src/dt_hmac.c ../src/attack.c
  *   ./test_payload worst.json typical.json [attacked.json]
- * (attacked.json also needs ../src/attack.c on the command line.)
  * Writes a worst-case batch, a typical batch and optionally the typical batch with an
- * ATK_OFFSET of +50000 on load cell 1 applied before signing, as signed JSON for
- * test_receiver.py. Test key: bytes 0x00..0x1f, kid "ktest" (test_receiver.py
- * uses the same values).
- *   gcc -std=c99 -Wall -I../src -o test_payload test_payload.c ../src/payload.c ../src/dt_hmac.c
+ * ATK_OFFSET of +50000 on load cell 1 (field l1, attack cell 0) applied before signing,
+ * as signed JSON for test_receiver.py. Test key: bytes 0x00..0x1f, kid "ktest"
+ * (test_receiver.py uses the same values).
  */
 #include <stdio.h>
 #include <string.h>
@@ -134,9 +133,10 @@ int main(int argc, char **argv)
         writeFile(argv[2], out);
     }
 
-    /* Attacked: the typical batch with a board-side offset on load cell 1, applied before
-     * encode and sign, so the packet carries a valid signature under the real key. Written
-     * only when argv[3] is given. b still holds the typical batch. */
+    /* Attacked: the typical batch with a board-side offset on load cell 1 (field l1, which
+     * is attack cell 0), applied before encode and sign, so the packet carries a valid
+     * signature under the real key. Written only when argv[3] is given. b still holds the
+     * typical batch. */
     if (argc > 3) {
         AttackConfig cfg;
         memset(&cfg, 0, sizeof(cfg));
