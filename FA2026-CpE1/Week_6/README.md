@@ -5,6 +5,12 @@ Fall 2026 CpE-1, Cyber-Attack Modeling and Dataset Generation.
 A2 replay family on the authenticated packet path. Eleven labeled episodes on the Week 3
 clean carrier, each scored by the unmodified Spring receiver freshness logic.
 
+Status (Nov 28, 2026): delivered and frozen. Week 10 built detectors for these episodes. A
+payload-history detector catches A2.3 at window lengths of 5 or more with no false alarms. A2.2
+replay from the session start is still undetectable on the rand() stub carrier by any method.
+The Week 10 detectors are threshold and rule based. Week 10 lives in the CpE-1 working folder,
+not in this repo (see `../README.md`).
+
 ## Layout
 
 - packet/ Eleven episode CSVs in the Week 4 packet format, each with a JSON sidecar
