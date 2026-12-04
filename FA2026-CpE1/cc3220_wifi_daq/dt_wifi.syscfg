@@ -17,7 +17,7 @@
  *    HX711 1  DT 4 / P03, SCK 5 / P61
  *    HX711 2  DT 7 / P05, SCK 8 / P62
  *    DS18B20  27 / P63, 28 / P53, 30 / P50
- *    Motor    19 / P18 (kept driven low; motor code not in this build)
+ *    Motor    19 / P18 (low at boot; vibration_motor.c drives it in a motor build)
  */
 
 /* ======== Kernel Configuration ======== */
@@ -104,6 +104,9 @@ const ds3     = GPIO.addInstance(); ds3.$name     = "CONFIG_DS18B20_3";    ds3.m
 Power.ioRetentionShutdown = ["GRP_1"];
 Power.parkPins.$name      = "ti_drivers_power_PowerCC32XXPins0";
 
+/* Timer0 is the vibration motor's 1 kHz timer in a motor build. vibration_motor.c
+ * claims it directly (the Timer driver has no match interrupt), so CONFIG_TIMER_0
+ * must not be opened. This instance keeps SysConfig from giving Timer0 away. */
 Timer1.$name         = "CONFIG_TIMER_0";
 Timer1.timerType     = "32 Bits";
 Timer1.timer.$assign = "Timer0";

@@ -38,9 +38,11 @@ int Payload_encode(const DT_Batch *b, const char *device_id, const char *kid,
 
     APPEND(out, cap, len,
            "{\"schema\":\"" DT_SCHEMA "\",\"kid\":\"%s\",\"device_id\":\"%s\",\"boot_id\":\"%08lx\","
-           "\"seq\":%lu,\"fs_hz\":%u,\"t0_ms\":%lu,\"n\":%u,\"accel_lsb_g\":0.00390625,",
+           "\"seq\":%lu,\"fs_hz\":%u,\"t0_ms\":%lu,\"n\":%u,\"accel_lsb_g\":0.00390625,"
+           "\"motor_pwm\":%u,\"motor_hz\":%u,",
            kid, device_id, (unsigned long)boot_id, (unsigned long)b->seq,
-           (unsigned)DT_SAMPLE_RATE_HZ, (unsigned long)b->t0_ms, (unsigned)b->n);
+           (unsigned)DT_SAMPLE_RATE_HZ, (unsigned long)b->t0_ms, (unsigned)b->n,
+           (unsigned)b->motor_pwm, (unsigned)b->motor_hz);
 
     /* Sample time offsets from t0, in ms. */
     APPEND(out, cap, len, "\"dt_ms\":[");
@@ -79,13 +81,14 @@ int Payload_encode(const DT_Batch *b, const char *device_id, const char *kid,
     }
     APPEND(out, cap, len, "],");
 
-    /* New-conversion markers, one character per sample. */
-    for (k = 0u; k < 2u; ++k) {
-        const uint8_t new_bit = (k == 0u) ? DT_SAMPLE_L1_NEW : DT_SAMPLE_L2_NEW;
-        APPEND(out, cap, len, "\"l%u_new\":\"", (unsigned)(k + 1u));
+    /* New-conversion markers and motor pulse state, one character per sample. */
+    for (k = 0u; k < 3u; ++k) {
+        static const char *const names[3] = { "l1_new", "l2_new", "motor" };
+        static const uint8_t bits[3] = { DT_SAMPLE_L1_NEW, DT_SAMPLE_L2_NEW, DT_SAMPLE_MOTOR_ON };
+        APPEND(out, cap, len, "\"%s\":\"", names[k]);
         if (len + b->n + 3u < cap) {
             for (i = 0u; i < b->n; ++i) {
-                out[len++] = ((b->s[i].flags & new_bit) != 0u) ? '1' : '0';
+                out[len++] = ((b->s[i].flags & bits[k]) != 0u) ? '1' : '0';
             }
             out[len] = '\0';
         } else {

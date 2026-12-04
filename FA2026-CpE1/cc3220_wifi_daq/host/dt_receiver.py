@@ -6,7 +6,8 @@ Logs in to the broker as dt_receiver (over TLS by default), subscribes to
 bridge/<device>/batch and bridge/<device>/status, and checks every packet
 before any of its data is used:
 
-  1. format       the payload must be dt-batch/1.1 and end in ,"mac":"<64 hex>"}
+  1. format       the payload must be dt-batch/1.2 (or 1.1, from a board not yet
+                  reflashed, which has no motor fields) and end in ,"mac":"<64 hex>"}
   2. signature    HMAC-SHA256 with the key named by "kid", over the exact bytes
                   received before ,"mac":"  (bad_mac / unknown_kid / wrong_key)
   3. topic        the signed device_id must match the topic       (wrong_topic)
@@ -28,6 +29,11 @@ also written to <name>_rejected.log with the reason.
   <name>_packets.csv   one row per packet: arrival, sequence, gaps, verdict,
                        board diagnostics.
   <name>_rejected.log  rejected packets with the reason.
+  <name>_raw.jsonl     one line per message, the payload exactly as it arrived
+                       (base64) with its arrival time, topic and verdict. The
+                       signature covers the bytes verbatim, so this is the only
+                       form the run can be replayed and re-checked from. On by
+                       default. --no-raw-log turns it off.
 
 Usage (Windows PowerShell, from the host folder, after dt_setup_security.py):
   py dt_receiver.py --name cal_wifi_r1              stage 2b, TLS on port 8883
@@ -37,6 +43,7 @@ Stop with Ctrl+C. A summary is printed.
 """
 
 import argparse
+import base64
 import csv
 import hashlib
 import hmac
@@ -55,11 +62,14 @@ try:
 except ImportError:  # pragma: no cover
     mqtt = None
 
+import dt_capture_manifest as manifest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_SECRETS = os.path.join(HERE, "secrets", "keys.json")
 RECEIVER_USER = "dt_receiver"
 
-SCHEMA = "dt-batch/1.1"
+SCHEMA = "dt-batch/1.2"
+OLD_SCHEMA = "dt-batch/1.1"      # no motor fields, Motor is written as 0
 MAC_HEAD = b',"mac":"'
 MAC_RE = re.compile(rb"[0-9a-f]{64}")
 SAMPLE_HEADER = ["Time_ms", "X_g", "Y_g", "Z_g", "Temp1_C", "Temp2_C", "Temp3_C",
@@ -68,21 +78,21 @@ SAMPLE_HEADER = ["Time_ms", "X_g", "Y_g", "Z_g", "Temp1_C", "Temp2_C", "Temp3_C"
 PACKET_HEADER = ["host_rx_iso", "host_rx_ms", "device_id", "boot_id", "seq", "t0_ms", "n",
                  "bytes", "missing_before", "duplicate", "new_boot", "host_minus_board_ms",
                  "accel_fail", "late_slots", "dropped", "pub_fail", "not_connected", "uptime_ms",
-                 "kid", "verdict"]
+                 "kid", "verdict", "motor_pwm", "motor_hz"]
 ARRAY_KEYS = ["dt_ms", "ax", "ay", "az", "l1", "l2"]
 ACCEPTED = "accepted"
 DUPLICATE = "duplicate"
 
 
 class BatchError(ValueError):
-    """A packet that does not match the dt-batch/1.1 format."""
+    """A packet that does not match the dt-batch format."""
 
 
 def validate(d):
     """Return the decoded batch or raise BatchError with a readable reason."""
     if not isinstance(d, dict):
         raise BatchError("not a JSON object")
-    if d.get("schema") != SCHEMA:
+    if d.get("schema") not in (SCHEMA, OLD_SCHEMA):
         raise BatchError(f"schema is {d.get('schema')!r}, expected {SCHEMA!r}")
     for key in ("kid", "device_id", "boot_id", "seq", "t0_ms", "n", "accel_lsb_g",
                 "l1_new", "l2_new", "temp_c", "diag", "mac"):
@@ -94,7 +104,17 @@ def validate(d):
     for key in ARRAY_KEYS:
         if not isinstance(d.get(key), list) or len(d[key]) != n:
             raise BatchError(f"{key} has {len(d.get(key) or [])} values, n is {n}")
-    for key in ("l1_new", "l2_new"):
+    flag_keys = ["l1_new", "l2_new"]
+    if d["schema"] == SCHEMA:
+        flag_keys.append("motor")
+        for key in ("motor", "motor_pwm", "motor_hz"):
+            if key not in d:
+                raise BatchError(f"missing field {key!r}")
+        if not isinstance(d["motor_pwm"], int) or not 0 <= d["motor_pwm"] <= 255:
+            raise BatchError(f"bad motor_pwm {d['motor_pwm']!r}")
+        if not isinstance(d["motor_hz"], int) or d["motor_hz"] < 0:
+            raise BatchError(f"bad motor_hz {d['motor_hz']!r}")
+    for key in flag_keys:
         if not isinstance(d[key], str) or len(d[key]) != n or set(d[key]) - {"0", "1"}:
             raise BatchError(f"{key} must be {n} characters of 0/1")
     if not isinstance(d["temp_c"], list) or len(d["temp_c"]) != 3:
@@ -130,6 +150,7 @@ def sample_rows(d):
     """Rows for <name>_samples.csv, same first 12 columns as the serial CSV."""
     lsb = float(d["accel_lsb_g"])
     t = ["" if v is None else f"{v:.2f}" for v in d["temp_c"]]
+    motor = d.get("motor", "0" * d["n"])
 
     def g(v):
         return "" if v is None else f"{v * lsb:.4f}"
@@ -139,7 +160,7 @@ def sample_rows(d):
 
     for i in range(d["n"]):
         yield [d["t0_ms"] + d["dt_ms"][i], g(d["ax"][i]), g(d["ay"][i]), g(d["az"][i]),
-               t[0], t[1], t[2], raw(d["l1"][i]), raw(d["l2"][i]), 0,
+               t[0], t[1], t[2], raw(d["l1"][i]), raw(d["l2"][i]), motor[i],
                d["l1_new"][i], d["l2_new"][i], d["boot_id"], d["seq"]]
 
 
@@ -152,17 +173,21 @@ def load_keys(path):
 
 
 class Receiver:
-    def __init__(self, out_dir, name, keys, quiet=False, state_path=None, max_age_ms=10000):
+    def __init__(self, out_dir, name, keys, quiet=False, state_path=None, max_age_ms=10000,
+                 raw_log=True):
         os.makedirs(out_dir, exist_ok=True)
         base = os.path.join(out_dir, name)
         self.samples_f = open(base + "_samples.csv", "w", newline="")
         self.packets_f = open(base + "_packets.csv", "w", newline="")
         self.rejected_f = open(base + "_rejected.log", "w")
+        self.raw_f = open(base + "_raw.jsonl", "w") if raw_log else None
         self.samples = csv.writer(self.samples_f)
         self.packets = csv.writer(self.packets_f)
         self.samples.writerow(SAMPLE_HEADER)
         self.packets.writerow(PACKET_HEADER)
         self.paths = [base + s for s in ("_samples.csv", "_packets.csv", "_rejected.log")]
+        if raw_log:
+            self.paths.append(base + "_raw.jsonl")
         self.samples_f.flush()     # headers on disk even if no packet ever arrives
         self.packets_f.flush()
         self.keys = keys
@@ -170,10 +195,15 @@ class Receiver:
         self.max_age_ms = max_age_ms
         self.state_path = state_path or os.path.join(out_dir, "receiver_state.json")
         self.state = self._load_state()   # device -> {"boot", "last_seq", "old_boots"}
+        # The run mutates self.state in place, so the file no longer describes how the
+        # run began once it is over. A replay needs the starting values to reproduce
+        # missing_before and new_boot, so keep a copy. The state is plain JSON data.
+        self.start_state = json.loads(json.dumps(self.state))
         self.best_offset = {}             # (device, boot_id) -> smallest host_minus_board_ms
         self.verdicts = Counter()
         self.n_packets = self.n_samples = self.n_missing = self.n_boots = 0
         self.arrivals = []
+        self.motor_conditions = []        # each different {"pwm", "hz"} accepted, in order
 
     # -------------------------------------------------------------- state
 
@@ -191,8 +221,9 @@ class Receiver:
         os.replace(tmp, self.state_path)
 
     def close(self):
-        for f in (self.samples_f, self.packets_f, self.rejected_f):
-            f.close()
+        for f in (self.samples_f, self.packets_f, self.rejected_f, self.raw_f):
+            if f is not None:
+                f.close()
 
     @property
     def n_rejected(self):
@@ -202,6 +233,24 @@ class Receiver:
 
     def on_status(self, topic, text):
         print(f"[status] {topic} = {text}  (status is not signed, the broker ACL guards it)")
+
+    def log_raw(self, raw, topic, verdict, rx_ms=None):
+        """One <name>_raw.jsonl line: the message exactly as it arrived.
+
+        The signature covers the payload bytes verbatim, so they are stored as
+        base64 and never re-encoded. Keeping the arrival time and the verdict
+        beside them is what lets a finished run be replayed packet by packet and
+        every signature checked again.
+        """
+        if self.raw_f is None:
+            return
+        rx_ms = int(time.time() * 1000) if rx_ms is None else rx_ms
+        if isinstance(raw, str):
+            raw = raw.encode()
+        rec = {"rx_ms": rx_ms, "topic": topic, "verdict": verdict,
+               "b64": base64.b64encode(raw).decode()}
+        self.raw_f.write(json.dumps(rec, separators=(",", ":")) + "\n")
+        self.raw_f.flush()
 
     def _reject(self, verdict, reason, raw, d=None, rx_ms=None):
         self.verdicts[verdict] += 1
@@ -222,14 +271,24 @@ class Receiver:
             rx_ms - d["t0_ms"] if isinstance(d.get("t0_ms"), int) else "",
             diag.get("accel_fail"), diag.get("late_slots"), diag.get("dropped"),
             diag.get("pub_fail"), diag.get("not_connected"), diag.get("uptime_ms"),
-            d.get("kid"), verdict])
+            d.get("kid"), verdict, d.get("motor_pwm"), d.get("motor_hz")])
         self.packets_f.flush()
 
     def on_batch(self, raw, topic=None, rx_ms=None):
-        """Check one packet. Returns (verdict, batch or None). The batch is only given when accepted."""
+        """Check one packet. Returns (verdict, batch or None). The batch is only given when accepted.
+
+        The checks live in _on_batch_inner. This wrapper fixes the arrival time
+        once, so the raw log and the packets CSV agree on it, and writes the raw
+        line after the verdict is known.
+        """
         rx_ms = int(time.time() * 1000) if rx_ms is None else rx_ms
         if isinstance(raw, str):
             raw = raw.encode()
+        verdict, d = self._on_batch_inner(raw, topic, rx_ms)
+        self.log_raw(raw, topic, verdict, rx_ms)
+        return verdict, d
+
+    def _on_batch_inner(self, raw, topic, rx_ms):
         self.n_packets += 1
         self.arrivals.append(rx_ms)
 
@@ -306,6 +365,10 @@ class Receiver:
             self.samples.writerow(row)
         self.n_samples += d["n"]
         self.samples_f.flush()
+        if "motor_pwm" in d:
+            cond = {"pwm": d["motor_pwm"], "hz": d["motor_hz"]}
+            if cond not in self.motor_conditions:
+                self.motor_conditions.append(cond)
         self._packet_row(d, raw, rx_ms, missing, False, new_boot, ACCEPTED)
 
         if not self.quiet:
@@ -328,7 +391,9 @@ class Receiver:
                  f"missing packets  : {self.n_missing}",
                  f"duplicates       : {self.verdicts[DUPLICATE]}",
                  f"reboots seen     : {self.n_boots}",
-                 f"rejected         : {self.n_rejected}"]
+                 f"rejected         : {self.n_rejected}",
+                 "motor            : " + (", ".join(f"PWM {c['pwm']} at {c['hz']} Hz"
+                                                    for c in self.motor_conditions) or "not reported")]
         for k in sorted(self.verdicts):
             if k not in (ACCEPTED, DUPLICATE):
                 lines.append(f"  {k:<15}: {self.verdicts[k]}")
@@ -371,6 +436,12 @@ def main(argv=None):
                     help="reject a packet this much later than the link's best delay (default 10000)")
     ap.add_argument("--quiet", action="store_true", help="no line per packet")
     ap.add_argument("--max-packets", type=int, default=0, help="stop after N packets (testing)")
+    ap.add_argument("--no-raw-log", action="store_true",
+                    help="do not write <name>_raw.jsonl (a capture cannot be replayed without it)")
+    ap.add_argument("--note", action="append", default=[],
+                    help="free text for the manifest, repeatable: anything done near the bench")
+    ap.add_argument("--no-manifest", action="store_true",
+                    help="do not write <name>_manifest.json (the run then has no provenance)")
     args = ap.parse_args(argv)
     port = args.port or (1883 if args.plain else 8883)
 
@@ -380,10 +451,22 @@ def main(argv=None):
         sys.exit(f"cannot read {args.secrets} ({exc}). Run dt_setup_security.py first.")
     password = info["mqtt_users"][RECEIVER_USER]["password"]
 
-    rx = Receiver(args.out_dir, args.name, keys, args.quiet, args.state, args.max_age_ms)
+    rx = Receiver(args.out_dir, args.name, keys, args.quiet, args.state, args.max_age_ms,
+                  raw_log=not args.no_raw_log)
     batch_topic = f"bridge/{args.device}/batch"
     status_topic = f"bridge/{args.device}/status"
     done = {"stop": False, "code": 0}
+
+    # Provenance, written before the first packet can change the receiver state.
+    if not args.no_manifest:
+        path, _ = manifest.write_start(
+            args.out_dir, args.name,
+            link={"broker": args.broker, "port": port, "tls": not args.plain,
+                  "device_id": args.device, "kid": info.get("active_kid"),
+                  "max_age_ms": args.max_age_ms},
+            receiver_state=rx.start_state, notes=args.note)
+        rx.paths.append(path)
+        print(f"manifest: {path}")
 
     def on_connect(client, userdata, flags, reason_code, properties=None):
         failed = getattr(reason_code, "is_failure", reason_code != 0)
@@ -404,6 +487,9 @@ def main(argv=None):
 
     def on_message(client, userdata, msg):
         if msg.topic.endswith("/status"):
+            # The status topic is not signed, so it cannot get a verdict. It is still
+            # part of the recorded conditions, so it goes in the raw log.
+            rx.log_raw(msg.payload, msg.topic, "status")
             rx.on_status(msg.topic, msg.payload.decode(errors="replace"))
             return
         rx.on_batch(msg.payload, msg.topic)
@@ -439,6 +525,12 @@ def main(argv=None):
         client.loop_stop()
         client.disconnect()
         print(rx.summary())
+        if not args.no_manifest:
+            manifest.write_end(args.out_dir, args.name, totals={
+                "packets": rx.n_packets, "accepted": rx.verdicts[ACCEPTED],
+                "duplicates": rx.verdicts[DUPLICATE], "rejected": rx.n_rejected,
+                "samples": rx.n_samples, "missing": rx.n_missing, "boots": rx.n_boots,
+                "verdicts": dict(rx.verdicts), "motor": rx.motor_conditions})
         rx.close()
     sys.exit(done["code"])
 

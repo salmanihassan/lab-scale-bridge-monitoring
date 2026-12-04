@@ -81,6 +81,13 @@ def unit(typical, worst):
     check(v(R.sign(json.dumps(short, separators=(",", ":")).encode()[:-1], TEST_KEY)) == "malformed",
           "signed but malformed packet rejected")
     check(v(b"{not json") == "malformed", "garbage rejected")
+    check(v(resign(typical, seq=60, motor="0" * 99)) == "malformed", "short motor string rejected")
+    check(v(resign(typical, seq=60, motor_pwm=256)) == "malformed", "motor_pwm out of range rejected")
+    no_motor = json.loads(typical)
+    for key in ("mac", "motor"):
+        no_motor.pop(key)
+    check(v(R.sign(json.dumps(no_motor, separators=(",", ":")).encode()[:-1], TEST_KEY)) == "malformed",
+          "dt-batch/1.2 without its motor string rejected")
     check(v(resign(typical, boot_id="deadbeef", seq=0, t0_ms=500), rx_ms=1600) == "accepted",
           "new boot accepted")
     check(v(resign(typical, seq=56)) == "stale_boot", "packet from the replaced boot is stale_boot")
@@ -108,8 +115,13 @@ def unit(typical, worst):
           f"typical row decoded {r0[:8]}")
     check(rows[18][1] == "" and rows[1 + 5][8] == "639400" and rows[1][8] == "",
           "nulls become empty fields (failed accel read, load 2 before first reading)")
+    check([r[9] for r in rows[1:11]] == list("0000011111"),
+          f"Motor column carries the board's 10 Hz pulse state {[r[9] for r in rows[1:11]]}")
     with open(os.path.join(tmp, "u_packets.csv")) as f:
         pk = list(csv.DictReader(f))
+    check(pk[0]["motor_pwm"] == "128" and pk[0]["motor_hz"] == "10",
+          f"packet log records the motor condition ({pk[0]['motor_pwm']}, {pk[0]['motor_hz']})")
+    check(rx.motor_conditions == [{"pwm": 128, "hz": 10}], f"one condition seen {rx.motor_conditions}")
     verdicts = [p["verdict"] for p in pk]
     check(verdicts.count("bad_mac") == 2 and "replay" in verdicts and "stale" in verdicts
           and pk[1]["missing_before"] == "2", f"packet log records verdicts {verdicts}")

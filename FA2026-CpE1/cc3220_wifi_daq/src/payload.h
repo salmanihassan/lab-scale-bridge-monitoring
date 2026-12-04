@@ -6,8 +6,8 @@
 
 #include "dt_batch.h"
 
-#define DT_SCHEMA            "dt-batch/1.1"
-#define DT_PAYLOAD_MAX       6144u   /* worst case for 100 samples is about 5,100 bytes */
+#define DT_SCHEMA            "dt-batch/1.2"
+#define DT_PAYLOAD_MAX       6144u   /* worst case for 100 samples is about 5,340 bytes, signed */
 
 /* ,"mac":"<64 hex>"} replaces the closing brace: 8 + 64 + 2 characters. */
 #define DT_MAC_TAIL_LEN      74u

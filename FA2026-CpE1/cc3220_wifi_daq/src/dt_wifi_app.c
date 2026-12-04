@@ -22,6 +22,8 @@
  *   - a retained status topic bridge/<DEVICE_ID>/status: "online" after each
  *     connect, "offline" set as the MQTT will.
  *   - reconnects by itself after a broker or Wi-Fi drop, with no busy-waiting.
+ *   - the vibration motor (vibration_motor.c) runs one build-time condition,
+ *     started by the sampler, independent of the network. Off by default.
  *
  * Console (XDS110 UART, 115200 baud) shows the startup self-check, the
  * connection progress and one status line every 10 s.
@@ -78,7 +80,7 @@
 #define DEBUG_IF_SEVERITY   E_INFO
 
 #define APP_NAME            "Bridge DT Wi-Fi node"
-#define APP_VERSION         "0.2.0"
+#define APP_VERSION         "0.3.0"
 
 #define TOPIC_BATCH         "bridge/" DT_DEVICE_ID "/batch"
 #define TOPIC_STATUS        "bridge/" DT_DEVICE_ID "/status"
@@ -469,6 +471,12 @@ void *mainThread(void *arg)
             sleep(RECONNECT_DELAY_S);
             continue;
         }
+        /* "online" goes out before the publisher is allowed to use the link.
+         * The SDK client keeps a single awaited-ack slot, so two blocking QoS 1
+         * publishes from different tasks can lose one PUBACK, and the batch
+         * sent alongside "online" was counted as pub_fail at the start of two
+         * boots on Oct 30. */
+        (void)MQTT_IF_Publish(h, TOPIC_STATUS, "online", 6, MQTT_QOS_1 | MQTT_PUBLISH_RETAIN);
         s_mqtt = h;
         s_connected = 1;
         if (s_linkDown) {           /* dropped between CONNACK and here */
@@ -479,7 +487,6 @@ void *mainThread(void *arg)
             continue;
         }
 
-        (void)MQTT_IF_Publish(h, TOPIC_STATUS, "online", 6, MQTT_QOS_1 | MQTT_PUBLISH_RETAIN);
         GPIO_write(CONFIG_GPIO_LED_0, CONFIG_GPIO_LED_ON);
         UART_PRINT("[DT] MQTT: connected, publishing on %s\r\n", TOPIC_BATCH);
 

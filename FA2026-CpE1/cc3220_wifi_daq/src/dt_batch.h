@@ -22,11 +22,14 @@ typedef struct {
 #define DT_SAMPLE_L2_VALID   0x04u
 #define DT_SAMPLE_L1_NEW     0x08u  /* load 1 delivered a new conversion on this sample */
 #define DT_SAMPLE_L2_NEW     0x10u
+#define DT_SAMPLE_MOTOR_ON   0x20u  /* motor pulse state at the start of this sample */
 
 typedef struct {
     uint32_t seq;            /* batch number since boot, starts at 0, never reused */
     uint32_t t0_ms;          /* board time of the first sample (ms since boot) */
     uint16_t n;              /* number of samples filled */
+    uint8_t  motor_pwm;      /* motor condition running, 0 and 0 when off */
+    uint8_t  motor_hz;
     DT_Sample s[DT_BATCH_SAMPLES];
 
     float    temp_c[3];      /* DS18B20 readings at the end of the batch */

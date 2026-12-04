@@ -4,14 +4,30 @@ The board samples the accelerometer and both load cells every 10 ms and the thre
 
 Stage 1 sent the data as plain MQTT. Stage 2 protects the link in layers and lets the receiver prove every packet is genuine before it is used.
 
-## Status
+## Status (Nov 28, 2026)
 
-- **Stage 1 ran on hardware on Oct 27** over the "batphone 2.0" hotspot: 111 packets, 0 missing, 0 rejected, 11,100 samples all 10 ms apart.
-- **Stage 2b ran on hardware on Oct 29.** A 28-packet smoke test was accepted with 0 errors. The security self-test stopped 8 of 8 attacker moves, and `--inject` produced exactly bad_mac, bad_mac, replay with no injected data reaching the samples. A 30-minute run accepted 1,813 packets with 0 rejections: one 7.4 s hotspot stall cost 5 packets, delivery was 99.7 %, and every sample outside that gap was exactly 10 ms apart.
-- **That 30-minute run is a shakedown, not a capture.** Its boot began before its receiver was started (the attack self-test ran earlier in the same boot), so `dt_capture_check.py` fails it on "capture starts at the board's boot". It is also shorter than Capture B's 40 minutes and has the 5-packet stall gap. See "Recording a capture" below.
-- The C code passes a syntax check against the real SDK 7.10 headers, with TLS on and off, with no errors or warnings.
+Firmware **0.3.0**, packet format **dt-batch/1.2**. This firmware, the capture tools (`dt_capture_check.py`, `dt_capture_manifest.py`), the motor drive and the newest tests are on the CpE-1 laptop but **not yet committed**. The committed version is the Oct 29 build (dt-batch/1.1, no motor drive). Everything in `runs\` is gitignored, so every hardware capture below exists only on that laptop.
+
+| Date | Run | Result |
+|---|---|---|
+| Oct 27 | Stage 1, `wifi_test1` | 111 packets, 0 missing, 0 rejected, 11,100 samples all 10 ms apart |
+| Oct 29 | Stage 2b, `wifi_2b_test1` and `wifi_2b_attack1` | 28-packet smoke test accepted with 0 errors. `--inject` produced exactly bad_mac, bad_mac, replay with no injected data reaching the samples |
+| Oct 29 | Stage 2b, `wifi_2b_30min` | 1,813 packets, 0 rejections. One 7.4 s hotspot stall cost 5 packets (99.7 % delivery). Every sample outside that gap was exactly 10 ms apart |
+| Oct 30 | Motor, 10 runs (`motor_*`) | Drive and data path work on hardware. See "Driving the motor" |
+| Nov 2 | Stage 2b, `cap_A_20261102` and `cap_A_20261102b` | 315 and 394 packets. Both fail Capture A only because the board dropped 1 to 2 batches about 75 to 90 s in (`dropped` counter). Signatures verify and the raw-log replay is byte-identical |
+| Nov 2 | Stage 2b, `demotest1` | 304 packets accepted, one boot. Feed test for the CpE-2 dashboard |
+| Nov 5 | Live demo, stage 2a, motor off | Broker on the hotspot laptop (172.20.10.10:1883), key id k20261029-c658. First boot: MQTT refused for about 6 minutes, then connected. Second boot: Wi-Fi did not associate. Third boot: about 15 minutes up, 857 batches published, 0 publish errors. Console logs are `runs\console_demo_20261105_*.txt` |
+
+Nothing has been run on hardware since Nov 5.
+
+- **No run has passed a capture check yet.** The 30-minute run is a shakedown: its boot began before the receiver was started, so `dt_capture_check.py` fails it on "capture starts at the board's boot". The two Nov 2 Capture A attempts fail on the board-side drop. Captures B, C and D have not been recorded. See "Recording a capture".
+- **The demo ran stage 2a** (plain TCP, login and HMAC, no TLS), built with `EXTRA_DEFS=-DDT_USE_TLS=0`. Stage 2b is the more secure build and is what the Nov 2 captures used.
+- **CpE-2 compatibility.** CpE-2's committed `FA2026-CpE2/demo_live/dtbatch.py` accepts only `dt-batch/1.1` and returns `malformed` for every 1.2 packet. The demo worked, so their working copy must have been patched locally. Until that fix is pushed, the committed CpE-2 pipeline cannot read this firmware.
+- **Firmware is still debugger-loaded.** It is gone after a power cycle, so the board needs a laptop with UniFlash beside it (see "Not in stage 2").
+- **Accelerometer range is still +/-2 g.** Readings clip at -2.000 and +1.996 g.
+- The C code passes a syntax check against the real SDK 7.10 headers, with TLS on and off and the motor on and off, with no errors or warnings.
 - The HMAC code matches all RFC 4231 test vectors, and packets signed by the C code verify in Python.
-- The host tests pass: every receiver verdict, plus full round trips through Mosquitto 2.0.18 for stage 2a and stage 2b.
+- The host tests pass: every receiver verdict, the capture replay tests, plus full round trips through Mosquitto 2.0.18 for stage 2a and stage 2b.
 - The security self-test stops 8 of 8 attacker moves against the stage 2b broker (5 of 5 for stage 2a).
 
 ## How the link is protected
@@ -146,7 +162,7 @@ py host\dt_security_check.py --inject
 On the console:
 
 ```text
-[DT] ==== Bridge DT Wi-Fi node 0.2.0 ====
+[DT] ==== Bridge DT Wi-Fi node 0.3.0 ====
 [DT] device CC3220SF_NODE_01, MAC ..., boot_id 1a2b3c4d
 [DT] network "batphone 2.0", broker 172.20.10.2:8883, topic bridge/CC3220SF_NODE_01/batch
 [DT] security: TLS 1.2 + login + HMAC, MQTT user dt_node01, key id k20261027-....
@@ -196,6 +212,7 @@ Packets are about 90 bytes larger than in stage 1 (the key id and the signature)
 - `host_minus_board_ms` (laptop time minus board time)
 - the board's own counters (failed accelerometer reads, late slots, discarded seconds, failed publishes, seconds offline)
 - `kid` and `verdict`: `accepted`, `duplicate`, `bad_mac`, `unknown_kid`, `wrong_key`, `unsigned`, `malformed`, `wrong_topic`, `replay`, `stale_boot` or `stale`
+- `motor_pwm` and `motor_hz`: the motor condition the packet reports, empty for a `dt-batch/1.1` packet
 
 **`<name>_rejected.log`:** every rejected packet with the reason. Each line is stamped with the time the packet was processed, not its arrival time, so this file is the one output that cannot be reproduced by a replay.
 
@@ -217,14 +234,15 @@ The Week 10 clean capture spec asks for datasets taken under known conditions. `
 
 **Start the receiver first, then start the board.** A capture must contain the board's whole boot, so the checker fails a run whose first packet comes from a boot that began earlier ("capture starts at the board's boot"). The firmware is loaded by the debugger and does not survive a reset or a power cycle, so "start the board" means running the flash command from "Every run", which loads the firmware and starts a fresh boot.
 
-1. Window 1: start Mosquitto with `host\secrets\mosquitto_2b.conf`.
-2. Window 2: start the receiver with a new name and a note:
+1. Unplug the board's USB cable and plug it back in. The debugger-loaded firmware is gone after that, so nothing is publishing when the receiver starts. If older firmware is still running, its last few packets arrive before the reflash. The checker sets them aside with a warning, but a clean start is better.
+2. Window 1: start Mosquitto with `host\secrets\mosquitto_2b.conf`.
+3. Window 2: start the receiver with a new name and a note:
    ```powershell
    py host\dt_receiver.py --name cap_A_20261030 --note "bench clear, nobody touching it"
    ```
-3. Window 3: run the flash command. The receiver shows `NEW BOOT` on the first packet. That is the start of the capture, not a reboot inside it, and the checker does not count it as one.
-4. Leave everything alone for the capture's length, then press Ctrl+C in window 2.
-5. Check the run:
+4. Window 3: run the flash command. The receiver shows `NEW BOOT` on the first packet. That is the start of the capture, not a reboot inside it, and the checker does not count it as one.
+5. Leave everything alone for the capture's length, then press Ctrl+C in window 2.
+6. Check the run:
    ```powershell
    py host\dt_capture_check.py runs\cap_A_20261030 --capture A
    ```
@@ -255,16 +273,73 @@ Two of the checks are worth knowing about:
 
 A `duplicate` is the latest packet arriving twice, which MQTT may do after a lost acknowledgement. It is logged but not written twice, and it is not counted as an attack.
 
-## Packet format (`dt-batch/1.1`)
+## Driving the motor
 
-Topic `bridge/CC3220SF_NODE_01/batch`, QoS 1, about 3.6 KB per packet:
+The default build keeps the motor off and P18 low, so it is safe to flash with the module connected or not. A motor build runs one condition from boot until the board is reloaded, as in ME-2's runs. The condition is set at build time, so changing it means rebuilding and reflashing.
+
+**The QYF-740 module used on Oct 30 is safe to drive from P18.** Its marking has no datasheet, but its traces show IN going straight to the gate of an SI2302 N-channel MOSFET (fully on at 3.3 V), with a 4.7 kΩ pull-down, a flyback diode across the motor and no pull-up on IN. P18 sources about 0.7 mA into it. Check any other module the same way before connecting IN, because a module that pulls IN up to 5 V must not be connected to P18.
+
+| Module pin | Connect to |
+|---|---|
+| VCC | 5 V, from a separate supply or the LaunchPad's 5 V pin (header 21). Not 3V3. The Oct 30 runs used header 21 with the laptop USB as the only supply, with no resets |
+| GND | LaunchPad GND, and the separate supply's ground if one is used |
+| IN | header 19 (P18) |
+
+**Build one condition:**
+
+```powershell
+& 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS="-DDT_MOTOR_PWM=128 -DDT_MOTOR_HZ=10"
+```
+
+| ME-2 condition | `DT_MOTOR_PWM` | `DT_MOTOR_HZ` |
+|---|---|---|
+| V01, amplitude series | 64 | 10 |
+| V02, amplitude series | 128 | 10 |
+| V03, amplitude series | 192 | 10 |
+| F02 to F16, frequency sweep | 128 | 2, 4, 6, 8, 10, 12, 14 or 16 |
+| Full drive (CpE-1 only, not an ME-2 condition) | 255 | 10 |
+
+Both values at build time are range checked. Either one at 0 means off. To go back to motor off, build without `EXTRA_DEFS`. The console prints the condition at startup, for example `[DT] motor: PWM 128/255 at 10 Hz (P18)`.
+
+**What the drive does:** P18 switches at 1 kHz with a high time of PWM/255 of each cycle, inside on/off pulses at the set frequency. This is the Arduino sketch's `analogWrite(strength)` and half-period toggle, with three differences to keep in mind when comparing with ME-2's data:
+
+- **PWM rate.** It is 1 kHz here. The Arduino's own rate depends on the board and pin. An eccentric motor should follow the average, but this has not been measured.
+- **Pulse frequency.** It is exact here. The sketch truncates to whole milliseconds and its loop adds delay, so its 16 Hz was 16.13 Hz at best. Half periods here can differ by 1 ms (31 and 32 ms at 16 Hz) while the mean stays exact. At 8 and 16 Hz this puts the on time at 49.6 % of each period instead of 50 %.
+- **Signal level.** IN swings to 3.3 V here. The Arduino's level depends on the board, and the module's third check is what confirms 3.3 V is enough.
+
+**What gets recorded:** each packet carries the condition in `motor_pwm` and `motor_hz`, and the on/off pulse state per sample in `motor`, all covered by the signature. The receiver writes the state to the `Motor` column as 0 or 1, adds the condition to `_packets.csv` and to the manifest totals, and `dt_capture_check.py` fails a run whose condition changes. `Motor` is the pulse state, not the PWM level at that instant, which matches ME-2's column.
+
+**Hardware results (Oct 30).** One motor-off reference, one bench run off the bridge, two mounts each of PWM 64, 128 and 192, and one PWM 255 run, all at 10 Hz with the motor taped to the beam. RMS is after a straight-line detrend per axis, the same method as ME-2's report.
+
+| Run | PWM | z RMS (g) | y RMS (g) | Link |
+|---|---|---|---|---|
+| `motor_ref_off` | off | 0.0039 | 0.0034 | clean |
+| `motor_V01_F10_r1`, `_r2` | 64 | 0.0038, 0.0039 | 0.0033, 0.0033 | 1 packet dropped in r1 |
+| `motor_V02_F10_r1`, `_r2` | 128 | 0.0037, 0.0038 | 0.0031, 0.0031 | 26 s MQTT gap in r2 |
+| `motor_V03_F10_r1`, `_r2` | 192 | 0.0075, 0.0076 | 0.0099, 0.0102 | clean |
+| `motor_V255_F10_r1` | 255 | 0.0165 | 0.0246 | 10 s stall, one packet rejected `stale` |
+
+- **The drive works.** The `Motor` column alternates exactly 5 samples on and 5 off, samples stay 10 ms apart, `late_slots` stays at 0, and the bench run shows no electrical pickup on the load cells.
+- **The response is a threshold.** PWM 64 and 128 cannot be told apart from motor off. PWM 192 is 2 to 3 times the floor and 255 is 5 to 7 times.
+- **About one level weaker than ME-2.** Our PWM 255 is close to ME-2's Sept 18 PWM 192 (z 0.0145 g). The cause is not known. Candidates are the LaunchPad 5 V under load, ME-2's mounting, or ME-2's noise floor.
+- **Mounting matters for the load cells.** Remounting changed load-cell noise at PWM 192 from 99/75 to 29/32 counts, while accelerometer RMS repeated within 3 %. The mounting method must be fixed and recorded for vibration runs.
+- **The accelerometer mostly sees spin-up and spin-down.** At 100 Hz output the ADXL345 passes motion below 50 Hz, and the motor at full speed shakes near 150 Hz. ME-2 records at the same rate, so their data shares this.
+- A fix made after these runs publishes the retained `online` message before the data publisher can use the link. Two blocking QoS 1 publishes from different tasks could lose a PUBACK, which caused `pub_fail` = 1 at the start of 2 of 5 boots. It is in firmware 0.3.0.
+
+Still to do: a mounted run per V level at ME-2's position with a fixed, recorded mounting, and a check of the 5 V supply under load.
+
+## Packet format (`dt-batch/1.2`)
+
+Version 1.2 adds `motor_pwm`, `motor_hz` and `motor` to 1.1. The receiver still accepts 1.1 from a board running an older build, and writes `Motor` as 0 for it. CpE-2's committed `dtbatch.py` does not accept 1.2 yet (see "Status").
+
+Topic `bridge/CC3220SF_NODE_01/batch`, QoS 1, about 3.7 KB per packet:
 
 ```json
-{"schema":"dt-batch/1.1","kid":"k20261027-3fa1","device_id":"CC3220SF_NODE_01","boot_id":"1a2b3c4d",
- "seq":41,"fs_hz":100,"t0_ms":123450,"n":100,"accel_lsb_g":0.00390625,
+{"schema":"dt-batch/1.2","kid":"k20261027-3fa1","device_id":"CC3220SF_NODE_01","boot_id":"1a2b3c4d",
+ "seq":41,"fs_hz":100,"t0_ms":123450,"n":100,"accel_lsb_g":0.00390625,"motor_pwm":128,"motor_hz":10,
  "dt_ms":[0,10,20,...],"ax":[-130,...],"ay":[58,...],"az":[208,...],
  "l1":[319500,...],"l2":[null,...,639400,...],"l1_new":"1000000010...","l2_new":"...",
- "temp_c":[30.5,null,29.69],
+ "motor":"0000011111...","temp_c":[30.5,null,29.69],
  "diag":{"uptime_ms":124450,"accel_fail":1,"late_slots":0,"dropped":0,"pub_fail":0,"not_connected":0},
  "mac":"5f0c...64 hex characters..."}
 ```
@@ -292,12 +367,11 @@ This replaces every key, password and certificate. Then rebuild and reflash the 
 ## Not in stage 2
 
 - **Keys in secure storage** on the board, and a per-session nonce (see "What it does not stop").
-- **Persistent firmware.** The `.out` loaded through the debugger is gone after a power cycle. Flashing it into the board's serial flash is a separate step before the demo.
-- **The motor.** It is not driven in this build.
+- **Persistent firmware.** The `.out` loaded through the debugger is gone after a power cycle. The Nov 5 demo still ran this way. Flashing it into the board's serial flash is still open.
 
 ## Tests
 
-`tests/run_tests.sh` runs the HMAC vectors, the payload encoder and signer, the receiver unit tests and the capture replay tests. `--e2e` adds the setup script, then a fake board, Mosquitto, the receiver and the security self-test for stage 2a and stage 2b. It runs on any machine with gcc, openssl, Python 3 with paho-mqtt and cryptography and, for `--e2e`, Mosquitto.
+`tests/run_tests.sh` runs the HMAC vectors, the motor timing arithmetic, the payload encoder and signer, the receiver unit tests and the capture replay tests. `--e2e` adds the setup script, then a fake board, Mosquitto, the receiver and the security self-test for stage 2a and stage 2b. It runs on any machine with gcc, openssl, Python 3 with paho-mqtt and cryptography and, for `--e2e`, Mosquitto.
 
 `tests/test_capture_replay.py` builds and signs its own packets, so it is the one stage that needs no compiler and can be run on its own:
 
@@ -305,4 +379,4 @@ This replaces every key, password and certificate. Then rebuild and reflash the 
 py tests\test_capture_replay.py
 ```
 
-It records four runs, replays each from its raw log and requires the samples and packets CSVs to come back byte for byte: a clean run, a run with a sequence gap, a run containing refused packets, and a run that starts mid-stream from an existing receiver state. The last case also checks the opposite: replaying without the starting state does *not* reproduce the run, which is what makes the manifest's copy of it necessary. A fifth case tests the capture start rules: a capture that opens on a fresh boot passes A, one that begins mid-boot fails only the start check, a later reboot still fails A, and D with the opening boot plus one reboot passes.
+It records four runs, replays each from its raw log and requires the samples and packets CSVs to come back byte for byte: a clean run, a run with a sequence gap, a run containing refused packets, and a run that starts mid-stream from an existing receiver state. The last case also checks the opposite: replaying without the starting state does *not* reproduce the run, which is what makes the manifest's copy of it necessary. A fifth case tests the capture start rules: a capture that opens on a fresh boot passes A, one that begins mid-boot fails only the start check, a later reboot still fails A, and D with the opening boot plus one reboot passes. A sixth case covers the motor fields: the pulse state reaches the samples, a change of condition inside a run fails the check, and `dt-batch/1.1` packets are still accepted with `Motor` at 0.

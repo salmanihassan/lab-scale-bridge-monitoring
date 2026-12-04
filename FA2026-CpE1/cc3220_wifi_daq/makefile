@@ -4,6 +4,8 @@
 #   & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all
 # Stage 2a (login + HMAC over plain port 1883, no TLS):
 #   & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS=-DDT_USE_TLS=0
+# Motor on, one condition per build (off without these, see README.md):
+#   & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all EXTRA_DEFS="-DDT_MOTOR_PWM=128 -DDT_MOTOR_HZ=10"
 # Result: build\dt_wifi_node.out (flash it with DSLite, see README.md)
 #
 # SysConfig 1.20 and FreeRTOS are reused from the ME-2 cc3220_daq folder, as in
@@ -29,7 +31,7 @@ NAME = dt_wifi_node
 CFG = build/syscfg
 OBJDIR = build/obj
 
-APP_SRCS = dt_wifi_app.c sampler.c payload.c dt_hmac.c tls_files.c accelerometer.c loadcells.c temperature.c timing.c
+APP_SRCS = dt_wifi_app.c sampler.c payload.c dt_hmac.c tls_files.c accelerometer.c loadcells.c temperature.c timing.c vibration_motor.c
 SDK_SRCS = main_freertos.c uart_if.c wifi_if.c mqtt_if.c utils_if.c
 MQTT_SRCS = mqttclient.c client_core.c mqtt_common.c mqtt_net_func.c
 CFG_SRCS = $(notdir $(wildcard $(CFG)/*.c))
@@ -47,7 +49,7 @@ empty :=
 space := $(empty) $(empty)
 STAMP = $(OBJDIR)/mode$(subst =,_,$(subst $(space),_,$(strip $(EXTRA_DEFS)))).stamp
 
-# MQTT packet buffer: 6.5 KB holds a 100-sample batch (about 5.1 KB worst case)
+# MQTT packet buffer: 6.5 KB holds a 100-sample batch (about 5.4 KB worst case)
 # plus topic and header. The SDK library default is 1 KB.
 # -Isrc comes before the SDK example folder so src/wifi_settings.h and
 # src/ota_settings.h are used instead of the SDK copies.

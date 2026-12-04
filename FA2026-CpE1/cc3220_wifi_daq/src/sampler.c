@@ -16,6 +16,7 @@
 #include "loadcells.h"
 #include "temperature.h"
 #include "timing.h"
+#include "vibration_motor.h"
 
 #include <pthread.h>
 #include <string.h>
@@ -56,6 +57,8 @@ static void closeBatch(DT_Batch *b)
         b->temp_c[k] = t.celsius[k];
         b->temp_ok[k] = t.valid[k];
     }
+    b->motor_pwm = VibrationMotor_pwm();
+    b->motor_hz = VibrationMotor_hz();
     b->accel_fail_total = s_accelFail;
     b->late_slots_total = s_lateSlots;
     b->dropped_total = s_dropped;
@@ -88,7 +91,7 @@ static void *samplerTask(void *arg)
         }
         s = &cur->s[cur->n];
         s->dt_ms = (uint16_t)(now - cur->t0_ms);
-        s->flags = 0u;
+        s->flags = VibrationMotor_isOn() ? DT_SAMPLE_MOTOR_ON : 0u;
 
         /* Accelerometer first so its sample time is closest to dt_ms. */
         if (ADXL345_read(&a)) {
@@ -185,10 +188,21 @@ bool Sampler_start(void)
     accelOk = ADXL345_init();
     HX711_init();
     DS18B20_init();
+    VibrationMotor_init();
     selfCheck(accelOk);
 
     if (!DS18B20_startTask()) {
         UART_PRINT("[DT] temperature task did not start; temperatures will be null\r\n");
+    }
+
+    /* After the self-check, so its first load cell readings stay motor-free. */
+    if (!VibrationMotor_start((uint8_t)DT_MOTOR_HZ, (uint8_t)DT_MOTOR_PWM)) {
+        UART_PRINT("[DT] motor: TIMER FAILED, P18 held low, packets report motor off\r\n");
+    } else if (VibrationMotor_pwm() != 0u) {
+        UART_PRINT("[DT] motor: PWM %u/255 at %u Hz (P18)\r\n",
+                   (unsigned)VibrationMotor_pwm(), (unsigned)VibrationMotor_hz());
+    } else {
+        UART_PRINT("[DT] motor: off in this build (P18 low)\r\n");
     }
 
     prio.sched_priority = DT_SAMPLER_TASK_PRIORITY;

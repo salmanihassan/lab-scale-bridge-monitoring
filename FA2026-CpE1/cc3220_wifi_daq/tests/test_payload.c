@@ -42,12 +42,14 @@ int main(int argc, char **argv)
     b.seq = 4294967295u;
     b.t0_ms = 4294967295u;
     b.n = DT_BATCH_SAMPLES;
+    b.motor_pwm = 255u;
+    b.motor_hz = 255u;
     for (i = 0; i < DT_BATCH_SAMPLES; ++i) {
         b.s[i].dt_ms = 65535u;
         b.s[i].ax = b.s[i].ay = b.s[i].az = -32768;
         b.s[i].l1 = b.s[i].l2 = -8388608;
         b.s[i].flags = DT_SAMPLE_ACCEL_OK | DT_SAMPLE_L1_VALID | DT_SAMPLE_L2_VALID |
-                       DT_SAMPLE_L1_NEW | DT_SAMPLE_L2_NEW;
+                       DT_SAMPLE_L1_NEW | DT_SAMPLE_L2_NEW | DT_SAMPLE_MOTOR_ON;
     }
     for (i = 0; i < 3; ++i) {
         b.temp_c[i] = -55.0f;
@@ -94,6 +96,8 @@ int main(int argc, char **argv)
     b.seq = 41u;
     b.t0_ms = 123450u;
     b.n = DT_BATCH_SAMPLES;
+    b.motor_pwm = 128u;
+    b.motor_hz = 10u;
     for (i = 0; i < DT_BATCH_SAMPLES; ++i) {
         b.s[i].dt_ms = (uint16_t)(i * 10u);
         b.s[i].ax = (int16_t)(-130 + (int)(i % 3u));
@@ -107,6 +111,9 @@ int main(int argc, char **argv)
         }
         if (i >= 5u) {
             b.s[i].flags |= DT_SAMPLE_L2_VALID;
+        }
+        if ((i % 10u) >= 5u) {  /* 10 Hz pulses: off 50 ms, on 50 ms */
+            b.s[i].flags |= DT_SAMPLE_MOTOR_ON;
         }
     }
     b.s[17].flags &= (uint8_t)~DT_SAMPLE_ACCEL_OK;
