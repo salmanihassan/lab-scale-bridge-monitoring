@@ -4,9 +4,11 @@ The board samples the accelerometer and both load cells every 10 ms and the thre
 
 Stage 1 sent the data as plain MQTT. Stage 2 protects the link in layers and lets the receiver prove every packet is genuine before it is used.
 
-## Status (Nov 28, 2026)
+## Status (Dec 7, 2026)
 
-Firmware **0.3.0**, packet format **dt-batch/1.2**. This firmware, the capture tools (`dt_capture_check.py`, `dt_capture_manifest.py`), the motor drive and the newest tests are on the CpE-1 laptop but **not yet committed**. The committed version is the Oct 29 build (dt-batch/1.1, no motor drive). Everything in `runs\` is gitignored, so every hardware capture below exists only on that laptop.
+Firmware **0.3.0**, packet format **dt-batch/1.2**. The firmware, the capture tools (`dt_capture_check.py`, `dt_capture_manifest.py`) and the motor drive are on `main`. The board-side attack injection (see "Attack injection (demo only)") is on the `attack-injection` branch. Everything in `runs\` and `runs_dec07\` is gitignored, so every hardware capture below exists only on the CpE-1 laptop.
+
+The keys were replaced on Dec 7 (key id `k20261207-6bd3`) to add the `dt_operator` user. Runs before Dec 7 used key id `k20261029-c658` and can only be verified again with the old `keys.json`, which is kept outside the repo.
 
 | Date | Run | Result |
 |---|---|---|
@@ -17,12 +19,14 @@ Firmware **0.3.0**, packet format **dt-batch/1.2**. This firmware, the capture t
 | Nov 2 | Stage 2b, `cap_A_20261102` and `cap_A_20261102b` | 315 and 394 packets. Both fail Capture A only because the board dropped 1 to 2 batches about 75 to 90 s in (`dropped` counter). Signatures verify and the raw-log replay is byte-identical |
 | Nov 2 | Stage 2b, `demotest1` | 304 packets accepted, one boot. Feed test for the CpE-2 dashboard |
 | Nov 5 | Live demo, stage 2a, motor off | Broker on the hotspot laptop (172.20.10.10:1883), key id k20261029-c658. First boot: MQTT refused for about 6 minutes, then connected. Second boot: Wi-Fi did not associate. Third boot: about 15 minutes up, 857 batches published, 0 publish errors. Console logs are `runs\console_demo_20261105_*.txt` |
-
-Nothing has been run on hardware since Nov 5.
+| Dec 7 | Stage 2a and 2b, default build (`runs_dec07\honest_*`) | 2a: 334 packets accepted, with one 4.4 s publish stall that made the board drop 4 batches (the same drop as Nov 2). 2b: 110 packets accepted, no gaps. `--inject` gave exactly bad_mac, bad_mac, replay in both |
+| Dec 7 | Stage 2b, one build per attack mode (`runs_dec07\atk_*`) | offset, scale, drift, freeze, replay and suppress all behave as designed. Every attacked packet was accepted by the receiver, 0 rejections. Freeze and replay sent one `not_armed` batch first. Suppress flattened exactly the 19 batches where the bridge was pressed |
+| Dec 7 | Stage 2b, live control (`runs_dec07\live_ctrl_01`) | 489 packets accepted. Every command worked, a repeated command was ignored, a malformed one was refused. Commands still worked after a 20 s broker outage. A retained command was applied from the first batch after a reboot. The truth topic carried 249 labels, the same batches as the console |
 
 - **No run has passed a capture check yet.** The 30-minute run is a shakedown: its boot began before the receiver was started, so `dt_capture_check.py` fails it on "capture starts at the board's boot". The two Nov 2 Capture A attempts fail on the board-side drop. Captures B, C and D have not been recorded. See "Recording a capture".
 - **The demo ran stage 2a** (plain TCP, login and HMAC, no TLS), built with `EXTRA_DEFS=-DDT_USE_TLS=0`. Stage 2b is the more secure build and is what the Nov 2 captures used.
-- **CpE-2 compatibility.** CpE-2's committed `FA2026-CpE2/demo_live/dtbatch.py` accepts only `dt-batch/1.1` and returns `malformed` for every 1.2 packet. The demo worked, so their working copy must have been patched locally. Until that fix is pushed, the committed CpE-2 pipeline cannot read this firmware.
+- **The board-side drop is still open.** When a publish stalls for a few seconds, the board drops the batches it could not queue (Nov 2, and again on Dec 7 in stage 2a). This is not caused by the attack code, which was off in those runs.
+- **CpE-2 compatibility.** CpE-2's committed `FA2026-CpE2/demo_live/dtbatch.py` now accepts `dt-batch/1.2`. CpE-2 needs the Dec 7 `keys.json` to verify packets from this firmware.
 - **Firmware is still debugger-loaded.** It is gone after a power cycle, so the board needs a laptop with UniFlash beside it (see "Not in stage 2").
 - **Accelerometer range is still +/-2 g.** Readings clip at -2.000 and +1.996 g.
 - The C code passes a syntax check against the real SDK 7.10 headers, with TLS on and off and the motor on and off, with no errors or warnings.
@@ -129,10 +133,13 @@ py host\dt_receiver.py --name wifi_2b_test1
 
 **Window 3: build and flash.** Rebuild after changing code, `network_config.h` or the keys:
 
+The build fails if Git's folders are on the PATH, so the first two lines find the repo with Git and then take Git off the PATH for this window only:
+
 ```powershell
+$repo = git rev-parse --show-toplevel
+$env:Path = ($env:Path -split ';' | Where-Object { $_ -notmatch '\\Git\\' }) -join ';'
 & 'C:\ti\ccs2101\ccs\utils\bin\gmake.exe' -f makefile all 2>&1 | Tee-Object -FilePath build_log.txt
 
-$repo = git rev-parse --show-toplevel
 $daq = "$repo\SP2026-ME2\Fall 2026\Digital Twin TI Board Setup\cc3220_daq"
 $env:TI_APPDATA_DIR = "$daq\build\uniflash_appdata"
 $dslite = 'C:\ti\uniflash_9.6.0\deskdb\content\TICloudAgent\win\ccs_base\DebugServer\bin\DSLite.exe'
@@ -199,6 +206,7 @@ Packets are about 90 bytes larger than in stage 1 (the key id and the signature)
 | Receiver: `REJECTED bad_mac` with no attack running | The board's key and `keys.json` do not match. Rebuild and reflash |
 | Receiver: `REJECTED stale` now and then | The link stalled for over 10 s. Compare with `late=` and the gaps. `--max-age-ms` changes the limit |
 | Receiver: `REJECTED stale_boot` after `--force` or on a new laptop | Old state. Use a new `--out-dir` or delete `runs\receiver_state.json` |
+| Console stops after `TLS: CA certificate ...` and nothing else prints | The board stuck while starting the sensors (seen once on Dec 7 after several reloads in a row). Unplug the board for about 10 s, plug it back in and flash again |
 
 ## Output files
 
@@ -335,11 +343,11 @@ For the attack write-up the project models two different attackers. Each attack 
 | Attack | Actor | Where it runs | What catches it |
 |---|---|---|---|
 | offset, scale, freeze, replay, drift, suppress | Compromised node (holds the key) | This firmware, on the board | Nothing in the receiver. The packets are signed correctly, so they are accepted. Only the twin residual or the AI model can flag them |
-| tamper, drop, delay, burst | Network attacker (no key) | A relay, `host/dt_attack_relay.py` (not built yet) | The receiver's signature, replay and freshness checks |
+| tamper, replay (resend old packets unchanged), drop, delay, burst | Network attacker (no key) | CpE-2's relay `FA2026-CpE2/demo_live/mitm_relay.py`, in its keyless modes | The receiver's signature, replay and freshness checks |
 
-The split follows which attacks need the HMAC key. CpE-2's `FA2026-CpE2/demo_live/mitm_relay.py` is a key-holding MITM relay that demonstrates both classes. Its re-signing modes (offset, scale, freeze, replay, freshreplay, fault) alter a reading and sign the result, so they only work with the key; under this project's framing that is the **compromised-node** actor, which we model on the board rather than in a relay. Its transit modes (tamper, drop, delay, burst) change, drop, hold or reorder already-signed packets without the key, which is the **network** actor.
+The split follows which attacks need the HMAC key. CpE-2's `FA2026-CpE2/demo_live/mitm_relay.py` is a key-holding MITM relay that demonstrates both classes. Its re-signing modes (offset, scale, freeze, freshreplay, fault) alter a reading and sign the result, so they only work with the key. Under this project's framing that is the **compromised-node** actor, which we model on the board rather than in a relay. Its keyless modes (tamper, replay, drop, delay, burst) change, resend, drop, hold back or bunch up packets that are already signed, which is the **network** actor. The relay's `replay` resends old authentic packets exactly as they were. That is different from the board's `replay`, which puts an old window of values into new, correctly signed batches.
 
-A board with the key can sign any values, so its attacks cannot be caught by the signature. The planned keyless relay `host/dt_attack_relay.py` does not have the key, so it is limited to the transit moves above: changing, repeating, holding back or discarding packets that are already signed. (A relay that is given the key, like `mitm_relay.py`, can also re-sign, but that is the same capability as the compromised node and is covered here by the board modes.)
+A board with the key can sign any values, so its attacks cannot be caught by the signature. A network attacker without the key is limited to the keyless moves above, and the receiver rejects every one that changes or repeats a packet. Holding packets back is caught by the freshness check once the delay passes the limit (`--max-age-ms`, 10 s by default). A shorter delay or a dropped packet shows up only as a late arrival or a gap. (When `mitm_relay.py` is given the key it can also re-sign, but that is the same capability as the compromised node and is covered here by the board modes.)
 
 **Board modes.** The attack changes the load-cell values before the batch is encoded and signed. `cell` is 0 or 1.
 
@@ -379,7 +387,7 @@ Add `-r` as shown so the command is retained. With `DT_ATTACK_CONTROL=1` the boa
 
 Publish a retained `off` to clear the attack. That **replaces** the retained message with `off`; it does not delete it, so the next reconnect still sees `off` and stays honest. (To delete the retained message entirely, publish an empty retained payload: `-r -n`. The parser rejects an empty payload harmlessly, so a stray empty command is ignored.) A malformed command is ignored and the console says so. For stage 2a use port 1883 and drop `--cafile`.
 
-**After a refused connect, reset the board.** The board subscribes to `attack_cmd` once, at startup, and relies on the SDK to re-subscribe after each reconnect. A refused connect (for example a rejected login) may drop that subscription, and the firmware does not re-add it. With `DT_ATTACK_CONTROL=1` the console then prints `WARN: a refused connect may have dropped the attack_cmd subscription; reset the board to restore live control`. If you see it, reset (reflash) the board before relying on live commands. Whether the subscription is actually lost has not been checked on the board yet.
+**Reconnects.** The board subscribes to `attack_cmd` once, at startup, and the SDK subscribes again after each reconnect. This was checked on the board on Dec 7: Mosquitto was stopped for about 20 s, the board failed to connect three times (`connect failed: -111`), and commands still worked after it reconnected. The attack that was running carried on without restarting, but the batches made while disconnected were not sent. A refused login has not been tested. With `DT_ATTACK_CONTROL=1` the console prints `WARN: login refused or MQTT library error. If live attack commands stop working after it reconnects, reset the board` in that case only. If you see it and commands stop working, reset (reflash) the board.
 
 **Ground truth.** For every attacked batch the board prints a console line and publishes the same text, not retained, to `bridge/CC3220SF_NODE_01/truth`:
 
@@ -389,13 +397,22 @@ Publish a retained `off` to clear the attack. That **replaces** the retained mes
 
 The label ends with ` boot=<8 hex>`, the same `boot_id` the signed batch carries, so a label joins to a batch by `(boot_id, seq)`. `param` is the value applied (the scale prints as `1.100`, for `freeze` the frozen value, for `replay` the window length). A `not_armed` line means the batch went out unaltered, so label it clean. Batches with no attack print nothing.
 
+To record the labels next to a receiver run, subscribe as `dt_operator` and append each line to a file, for example:
+
+```powershell
+$pw = (Get-Content host\secrets\keys.json -Raw | ConvertFrom-Json).mqtt_users.dt_operator.password
+& 'C:\Program Files\mosquitto\mosquitto_sub.exe' -h 127.0.0.1 -p 8883 --cafile host\secrets\ca.crt -u dt_operator -P $pw -t bridge/CC3220SF_NODE_01/truth | ForEach-Object { $_; Add-Content 'runs_dec07\truth_<name>.txt' $_ }
+```
+
+`Tee-Object` also works, but in Windows PowerShell 5 it writes UTF-16, so open such a file with `encoding="utf-16"` in Python.
+
 A label consumer must ignore any line on this topic that does not start with `ATK ` (with the trailing space). The security self-test publishes `board selftest` here, so that one is not a label. The receiver and any detector must never read this topic at all. The ACL gives it to `dt_operator` only, and the receiver can read just `batch` and `status`.
 
 **Upgrading existing secrets.** Secrets made before this change have no `dt_operator` user and the old ACL. Run `py host\dt_setup_security.py --force` (see "Changing the keys"), then rebuild and reflash the board and restart Mosquitto.
 
 ## Packet format (`dt-batch/1.2`)
 
-Version 1.2 adds `motor_pwm`, `motor_hz` and `motor` to 1.1. The receiver still accepts 1.1 from a board running an older build, and writes `Motor` as 0 for it. CpE-2's committed `dtbatch.py` does not accept 1.2 yet (see "Status").
+Version 1.2 adds `motor_pwm`, `motor_hz` and `motor` to 1.1. The receiver still accepts 1.1 from a board running an older build, and writes `Motor` as 0 for it. CpE-2's committed `dtbatch.py` accepts 1.2.
 
 Topic `bridge/CC3220SF_NODE_01/batch`, QoS 1, about 3.7 KB per packet:
 

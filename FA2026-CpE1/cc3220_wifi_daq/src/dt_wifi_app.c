@@ -571,13 +571,16 @@ void *mainThread(void *arg)
         if ((int)h < 0) {
             explainConnectError((int32_t)(int)h);
 #if DT_ATTACK_CONTROL
-            /* A refused connect may have discarded the one-time attack_cmd
-             * subscription in the SDK's list; we do not re-subscribe (that
-             * could leak duplicate nodes and cannot be verified off-target).
-             * Reset the board to restore live control. NEEDS ON-TARGET
-             * CONFIRMATION of whether the subscription actually survives. */
-            UART_PRINT("[DT] WARN: a refused connect may have dropped the attack_cmd "
-                       "subscription; reset the board to restore live control\r\n");
+            /* The attack_cmd subscription is made once and the SDK re-sends it
+             * on every accepted CONNACK; we never re-subscribe (that could add
+             * duplicate list nodes). Checked on the board Dec 7 2026: after a
+             * broker outage (connect failed -111 three times) commands still
+             * arrived. A refused login (-4/-5) has not been checked, so warn
+             * only for that case. */
+            if (((int)h == -4) || ((int)h == -5)) {
+                UART_PRINT("[DT] WARN: login refused or MQTT library error. If live attack "
+                           "commands stop working after it reconnects, reset the board\r\n");
+            }
 #endif
             sleep(RECONNECT_DELAY_S);
             continue;

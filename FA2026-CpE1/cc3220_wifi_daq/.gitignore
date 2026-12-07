@@ -3,5 +3,6 @@ secrets.h
 host/secrets/
 build/
 runs/
+runs_*/
 build_log.txt
 __pycache__/
